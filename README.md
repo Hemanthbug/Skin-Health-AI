@@ -1,4 +1,4 @@
-# Real-Time Environmental Skin Health Analyzer
+# Skin-Health-AI
 
 Research image analysis using a ConvNeXt classifier, aligned Grad-CAM views,
 optional local weather, a follow-up journal, comparison, and report export.
@@ -53,11 +53,11 @@ The supplied checkpoint has 19 prediction classes; the knowledge base contains 2
 
 ### 1. Set up a fresh clone
 
-Run from the repository root (replace `<repo-url>` with this repository's URL):
+Clone the repository, then run setup from its root:
 
 ```bash
-git clone <repo-url>
-cd skin-health-ai
+git clone https://github.com/Hemanthbug/Skin-Health-AI.git
+cd Skin-Health-AI
 python3.11 -m venv venv
 source venv/bin/activate
 python -m pip install -r backend/requirements.txt
