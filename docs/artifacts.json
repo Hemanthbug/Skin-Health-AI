@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "path": "models/candidates/head-refit/convnext_skin_best.pth",
+      "bytes": 111421241,
+      "sha256": "a8eab4b8dcda09e40cd6fee9109c8d0a62d087a066117277d07734526d3feb2f",
+      "group": "runtime",
+      "distribution": "permission-not-verified"
+    },
+    {
+      "path": "models/candidates/head-refit/class_mapping.json",
+      "bytes": 879,
+      "sha256": "e4b60a0b7839eccdf9f0c986f117f7dcd6eccb255fa41b91eb47b60b21d199a3",
+      "group": "runtime",
+      "distribution": "permission-not-verified"
+    },
+    {
+      "path": "data/skin_disease_features.xlsx",
+      "bytes": 11305,
+      "sha256": "4b0ebf77b466beb84682f49988407f6413c7eee5ee60f14a199e917cf018aa34",
+      "group": "runtime",
+      "distribution": "permission-not-verified"
+    },
+    {
+      "path": "models/convnext_skin_best.pth",
+      "bytes": 111419641,
+      "sha256": "a5be2d92d664644ad0279eb4301219846f4d70679f33a119992894c4345bd872",
+      "group": "experiments",
+      "distribution": "permission-not-verified"
+    },
+    {
+      "path": "models/candidates/triage-v2/triage_v2.pt",
+      "bytes": 111365579,
+      "sha256": "958c6b1a762df7364c67433316c48b2c5e047af940b3d3096b01b245c2d47c62",
+      "group": "experiments",
+      "distribution": "permission-not-verified"
+    },
+    {
+      "path": "models/candidates/triage-v3-noweight/triage_v3.pt",
+      "bytes": 111365579,
+      "sha256": "546ebfd3513d6d5a166f2158c58b4ecae4fe695f9a33c3d86b66325e3e790c8a",
+      "group": "experiments",
+      "distribution": "permission-not-verified"
+    }
+  ]
+}

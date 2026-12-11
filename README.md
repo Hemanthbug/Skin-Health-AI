@@ -79,6 +79,9 @@ App: http://127.0.0.1:5173 · API docs: http://127.0.0.1:8000/docs
 
 ### 2. Restore research artifacts separately
 
+See [team model and dataset setup](docs/TEAM_SETUP.md) for the artifact manifest,
+checksum verification and official dataset access instructions.
+
 The GitHub repository contains code, tests, documentation and class labels.
 It deliberately excludes model weights, datasets, uploaded patient images,
 heatmaps, databases, credentials and generated experiment outputs.
