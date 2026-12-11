@@ -1,5 +1,9 @@
 # Active classifier error audit — December 11, 2026
 
+> Dataset correction: the original 897-image test folder includes 204 images
+> inside an ambiguous nested class directory. See [the dataset review](DATASET_REVIEW.md)
+> before interpreting the historical metrics or class confusions below.
+
 The active refitted 19-class classifier was evaluated again on the 897-image
 local test folder. Its SHA-256 is
 `a8eab4b8dcda09e40cd6fee9109c8d0a62d087a066117277d07734526d3feb2f`.

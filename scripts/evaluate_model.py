@@ -15,7 +15,7 @@ from app.ml.image_model import load_checkpoint, load_class_mapping
 from app.ml.transforms import get_transforms, load_oriented_rgb
 
 
-def evaluate(checkpoint, mapping_path, test_dir, output, batch_size=16):
+def evaluate(checkpoint, mapping_path, test_dir, output, batch_size=16, manifest=None):
     device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
     model = load_checkpoint(checkpoint, device)
     mapping = load_class_mapping(mapping_path)
@@ -25,6 +25,21 @@ def evaluate(checkpoint, mapping_path, test_dir, output, batch_size=16):
     if embedded and {int(k): v for k, v in embedded.items()} != mapping:
         raise ValueError('External mapping disagrees with checkpoint label order')
     dataset = ImageFolder(test_dir, transform=get_transforms('test'), loader=load_oriented_rgb)
+    if manifest:
+        records = json.loads(Path(manifest).read_text())
+        allowed = {r['file']:r for r in records if r['split']=='test' and not r['reasons']}
+        selected = [(p, label) for p, label in dataset.samples if Path(p).relative_to(test_dir).as_posix() in allowed]
+        if len(selected) != len(allowed) or not selected:
+            raise ValueError('Manifest test files are missing or empty')
+        for path, label in selected:
+            record = allowed[Path(path).relative_to(test_dir).as_posix()]
+            image = load_oriented_rgb(path)
+            digest = hashlib.sha256(str(image.size).encode()+image.tobytes()).hexdigest()
+            if record['label'] != dataset.classes[label] or record['pixel_sha256'] != digest:
+                raise ValueError('Image or label changed since manifest preparation')
+        dataset.samples = selected
+        dataset.imgs = selected
+        dataset.targets = [label for _,label in selected]
     truth, predicted, probabilities = [], [], []
     for images, labels in DataLoader(dataset, batch_size=batch_size, shuffle=False):
         with torch.inference_mode():
@@ -40,6 +55,8 @@ def evaluate(checkpoint, mapping_path, test_dir, output, batch_size=16):
         'checkpoint': str(checkpoint),
         'checkpoint_sha256': hashlib.sha256(Path(checkpoint).read_bytes()).hexdigest(),
         'preprocessing': 'EXIF transpose, RGB, resize shortest edge 256, center crop 224, ImageNet normalization',
+        'review_manifest': str(manifest) if manifest else None,
+        'review_manifest_sha256': hashlib.sha256(Path(manifest).read_bytes()).hexdigest() if manifest else None,
         'test_directory': str(test_dir), 'samples': len(truth),
         'unsupported_classes': sorted(set(truth) - set(mapping.values())),
         'accuracy_all_classes': accuracy_score(truth, predicted),
@@ -62,5 +79,6 @@ if __name__ == '__main__':
     p.add_argument('--mapping', default=str(ROOT/'models/class_mapping.json'))
     p.add_argument('--test-dir', default=str(ROOT/'data/raw_images/test'))
     p.add_argument('--output', default=str(ROOT/'outputs/reports/baseline_evaluation.json'))
+    p.add_argument('--manifest', help='Local review manifest; verify and evaluate eligible test files only')
     a = p.parse_args()
-    evaluate(a.checkpoint, a.mapping, a.test_dir, a.output)
+    evaluate(a.checkpoint, a.mapping, a.test_dir, a.output, manifest=a.manifest)

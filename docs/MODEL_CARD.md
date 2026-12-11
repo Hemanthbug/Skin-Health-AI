@@ -1,5 +1,9 @@
 # Model and explanation audit — December 10, 2026
 
+> Dataset correction: the original 897-image test folder includes 204 images
+> inside an ambiguous nested class directory. See [the dataset review](DATASET_REVIEW.md)
+> before interpreting the historical metrics or class confusions below.
+
 The active local model is a research classifier, not a diagnostic system. Its output scores are uncalibrated. A high score is not evidence that a condition is present.
 
 ## Active artifacts

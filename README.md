@@ -8,7 +8,8 @@ The original checkpoint is preserved. Environmental SHAP has been disabled becau
 the previous synthetic surrogate did not explain the image classifier.
 See [the model audit](docs/MODEL_CARD.md) for metrics, limitations, and reproduction.
 The [latest error audit](docs/MODEL_ERROR_AUDIT.md) records remaining failure modes
-and the local review-queue workflow.
+and the local review-queue workflow. The [dataset structure review](docs/DATASET_REVIEW.md)
+corrects ambiguous nested-folder labels in the earlier evaluation.
 
 New workflow: upload → optionally crop the area → compare the exact model input
 with class activation → save observations → compare two analyses in History.
