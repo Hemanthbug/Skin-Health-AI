@@ -37,3 +37,6 @@ def test_preprocessing_applies_exif_orientation(tmp_path):
     with Image.open(path) as original:
         expected=get_transforms('inference')(ImageOps.exif_transpose(original).convert('RGB')).unsqueeze(0)
     assert torch.equal(preprocess_image(str(path)),expected)
+    from app.ml.transforms import load_oriented_rgb
+    evaluated = get_transforms('test')(load_oriented_rgb(path)).unsqueeze(0)
+    assert torch.equal(evaluated, preprocess_image(str(path)))

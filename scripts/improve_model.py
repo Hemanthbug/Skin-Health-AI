@@ -20,7 +20,7 @@ from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader, Subset
 from torchvision.datasets import ImageFolder
 from app.ml.image_model import load_checkpoint, load_class_mapping, save_checkpoint
-from app.ml.transforms import get_transforms
+from app.ml.transforms import get_transforms, load_oriented_rgb
 
 
 def pixel_hash(path):
@@ -37,7 +37,7 @@ def main():
     model = load_checkpoint(ROOT/'models/convnext_skin_best.pth', device)
     mapping = load_class_mapping(ROOT/'models/class_mapping.json')
     names = {v:k for k,v in mapping.items()}
-    dataset = ImageFolder(ROOT/'data/raw_images/train', transform=get_transforms('val'))
+    dataset = ImageFolder(ROOT/'data/raw_images/train', transform=get_transforms('val'), loader=load_oriented_rgb)
     test = ImageFolder(ROOT/'data/raw_images/test')
     test_hashes = {pixel_hash(p) for p,_ in test.samples}
     groups = {}

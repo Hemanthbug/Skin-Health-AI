@@ -12,7 +12,7 @@ from torch.utils.data import DataLoader
 from torchvision.datasets import ImageFolder
 from sklearn.metrics import accuracy_score, classification_report, f1_score
 from app.ml.image_model import load_checkpoint, load_class_mapping
-from app.ml.transforms import get_transforms
+from app.ml.transforms import get_transforms, load_oriented_rgb
 
 
 def evaluate(checkpoint, mapping_path, test_dir, output, batch_size=16):
@@ -21,7 +21,10 @@ def evaluate(checkpoint, mapping_path, test_dir, output, batch_size=16):
     mapping = load_class_mapping(mapping_path)
     if set(mapping) != set(range(model.num_classes)) or len(set(mapping.values())) != len(mapping):
         raise ValueError('Checkpoint and class mapping are incompatible')
-    dataset = ImageFolder(test_dir, transform=get_transforms('test'))
+    embedded = model.checkpoint_metadata.get('class_mapping')
+    if embedded and {int(k): v for k, v in embedded.items()} != mapping:
+        raise ValueError('External mapping disagrees with checkpoint label order')
+    dataset = ImageFolder(test_dir, transform=get_transforms('test'), loader=load_oriented_rgb)
     truth, predicted, probabilities = [], [], []
     for images, labels in DataLoader(dataset, batch_size=batch_size, shuffle=False):
         with torch.inference_mode():
@@ -36,11 +39,12 @@ def evaluate(checkpoint, mapping_path, test_dir, output, batch_size=16):
     report = {
         'checkpoint': str(checkpoint),
         'checkpoint_sha256': hashlib.sha256(Path(checkpoint).read_bytes()).hexdigest(),
+        'preprocessing': 'EXIF transpose, RGB, resize shortest edge 256, center crop 224, ImageNet normalization',
         'test_directory': str(test_dir), 'samples': len(truth),
         'unsupported_classes': sorted(set(truth) - set(mapping.values())),
         'accuracy_all_classes': accuracy_score(truth, predicted),
         'macro_f1_all_classes': f1_score(truth, predicted, labels=names, average='macro', zero_division=0),
-        'accuracy_supported_classes': accuracy_score([truth[i] for i in supported], [predicted[i] for i in supported]),
+        'accuracy_supported_classes': accuracy_score([truth[i] for i in supported], [predicted[i] for i in supported]) if supported else None,
         'per_class': classification_report(truth, predicted, labels=names, output_dict=True, zero_division=0),
         'predictions': [{'file': str(Path(p).relative_to(test_dir)), 'expected': y, 'predicted': yp, 'score': score}
                         for (p, _), y, yp, score in zip(dataset.samples, truth, predicted, probabilities)],

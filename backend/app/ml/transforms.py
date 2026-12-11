@@ -6,6 +6,13 @@ Train augmentation is aggressive to improve generalisation across the 20 classes
 """
 
 from torchvision import transforms
+from PIL import Image, ImageOps
+
+
+def load_oriented_rgb(path):
+    """Match the API's EXIF orientation when loading evaluation/training images."""
+    with Image.open(path) as image:
+        return ImageOps.exif_transpose(image).convert('RGB')
 
 # ── ImageNet normalisation constants ─────────────────────────────────────────
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
