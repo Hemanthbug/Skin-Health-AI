@@ -17,7 +17,21 @@ rotation/colour jitter, square-root inverse-frequency class weights, label smoot
 AdamW with cosine schedule, 15 epochs on Apple MPS (~1 min/epoch). The best validation
 macro F1 (0.636) was at the 9th epoch.
 
-## Per-class test F1 (classes with 5+ test images)
+## Repeat runs (same split, different training seeds)
+
+| Seed | Best epoch (validation) | Validation macro F1 | Test accuracy | Test macro F1 | Melanoma test recall (5 images) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 42 | 9 | 0.636 | 65.8% | 0.414 | 1 of 5 |
+| 7 | 8 | 0.611 | 68.8% | 0.423 | 2 of 5 |
+| 123 | 8 | 0.620 | 69.1% | 0.424 | 0 of 5 |
+| **Mean** | | | **67.9%** | **0.420** | |
+
+Every run beats the active model (51.2%, 0.331), so the gain is not a lucky seed.
+Melanoma stays weak in every run, so it is a data problem, not run-to-run noise.
+The switch points at seed 42 because it has the best **validation** score; picking
+the seed with the best test score would leak the test set into model selection.
+
+## Per-class test F1, seed 42 (classes with 5+ test images)
 
 | Class | Test images | Active | Fine-tuned |
 | --- | ---: | ---: | ---: |
