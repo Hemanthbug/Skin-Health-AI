@@ -1,0 +1,59 @@
+# ── Web framework ──────────────────────────────────────────────────────────────
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+python-multipart==0.0.12
+
+# ── Auth & security ─────────────────────────────────────────────────────────────
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+bcrypt==4.2.0
+
+# ── Database ────────────────────────────────────────────────────────────────────
+sqlalchemy==2.0.36
+alembic==1.14.0
+aiosqlite==0.20.0
+
+# ── Config ──────────────────────────────────────────────────────────────────────
+python-dotenv==1.0.1
+pydantic[email]>=2.7.1
+pydantic-settings==2.6.1
+
+# ── HTTP client (for OpenWeather API) ───────────────────────────────────────────
+httpx==0.28.0
+
+# ── Rate limiting ───────────────────────────────────────────────────────────────
+slowapi==0.1.9
+
+# ── Image processing ────────────────────────────────────────────────────────────
+# Pillow: use latest which has py3-none wheels (no compile needed)
+Pillow>=11.0.0
+opencv-python-headless==4.10.0.84
+numpy>=2.0.0
+
+# ── Data / Excel ────────────────────────────────────────────────────────────────
+pandas>=2.2.0
+openpyxl==3.1.5
+
+# ── ML / DL ─────────────────────────────────────────────────────────────────────
+# PyTorch: install separately (see README) — too large for requirements.txt
+# torch>=2.4.0
+# torchvision>=0.19.0
+# timm>=1.0.0
+scikit-learn>=1.5.0
+
+# ── Explainability ──────────────────────────────────────────────────────────────
+shap==0.46.0
+matplotlib>=3.9.0
+
+# ── Utilities ───────────────────────────────────────────────────────────────────
+python-slugify==8.0.4
+aiofiles==24.1.0
+
+aiosqlite==0.20.0
+greenlet>=3.0.0
+
+opencv-python-headless
+voila
+ipywidgets
+seaborn
+jupyter

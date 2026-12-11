@@ -1,0 +1,42 @@
+import { getTriage } from './triage.js'
+import { rankedPredictions, conditionName } from './predictions.js'
+
+export function downloadText(name, content, type = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([content], { type }))
+  const a = document.createElement('a')
+  a.href = url; a.download = name
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function buildReport(data) {
+  const triage = getTriage(data)
+  return [
+    'SKIN HEALTH AI — IMAGE ANALYSIS (NOT A DIAGNOSIS)',
+    `Analysis: #${data.analysis_id}`, `Date: ${new Date(data.created_at).toLocaleString()}`,
+    `Input: ${data.input_type}`, `Model version: ${data.model_info?.version || 'Not recorded'}`,
+    `Tracking label: ${data.journal?.tracking_label || 'Not recorded'}`,
+    '', 'POSSIBLE CONDITIONS — UNCONFIRMED MODEL OUTPUT',
+    ...rankedPredictions(data).map(p => `${conditionName(p.class_name)}: ${(p.confidence * 100).toFixed(1)}% model score`),
+    'Scores are uncalibrated class rankings, not diagnostic accuracy, disease probability or severity.',
+    'This report is not a prescription. No medicine is selected from the image.',
+    '', 'NEXT STEP', triage.next_step,
+    '', 'GENERAL SYMPTOM GUIDANCE', triage.symptom_note,
+    triage.emergency_advice, triage.prompt_advice, `Source: ${triage.guidance_source}`,
+    '', 'YOUR OBSERVATIONS', data.journal?.notes || 'None recorded',
+    '', 'LIMITATIONS',
+    'This app cannot diagnose a condition or establish that it is harmless. Model scores and heatmaps do not determine urgency.',
+    'The current model has not passed clinical triage validation. Do not delay care based on this report.',
+  ].join('\n')
+}
+
+export function exportReport(data) {
+  downloadText(`skin-health-analysis-${data.analysis_id}.txt`, buildReport(data))
+}
+
+export function buildHistoryCsv(items) {
+  const rows = [['Analysis', 'Date', 'Tracking label', 'Model suggestion (unconfirmed)', 'Review status', 'Observations'],
+    ...items.map(r => [r.analysis_id, r.created_at, r.journal?.tracking_label || '', r.predicted_class || '', getTriage(r).label, r.journal?.notes || ''])]
+  const cell = value => '"' + String(value ?? '').replace(/^[\s]*[=+@\-]/, "'$&").replaceAll('"', '""') + '"'
+  return rows.map(row => row.map(cell).join(',')).join('\n')
+}

@@ -1,0 +1,49 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials*.json
+
+# Dependencies, build products and caches
+venv/
+.venv/
+node_modules/
+dist/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+.ipynb_checkpoints/
+.DS_Store
+.idea/
+.vscode/
+
+# Patient records, uploads, derived images and local databases (at any depth)
+uploads/
+outputs/
+*.db
+*.db-*
+*.sqlite*
+*.log
+
+# Research data and model artifacts are provisioned separately
+/data/
+/models/*
+!/models/class_mapping.json
+*.pth
+*.pt
+*.pkl
+*.joblib
+*.onnx
+*.safetensors
+*.npz
+*.zip
+*.tar
+*.tar.gz
+*.tgz

@@ -1,0 +1,62 @@
+"""Evaluate by class NAME, never by independently assigned ImageFolder indices."""
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'backend'))
+import torch
+from torch.utils.data import DataLoader
+from torchvision.datasets import ImageFolder
+from sklearn.metrics import accuracy_score, classification_report, f1_score
+from app.ml.image_model import load_checkpoint, load_class_mapping
+from app.ml.transforms import get_transforms
+
+
+def evaluate(checkpoint, mapping_path, test_dir, output, batch_size=16):
+    device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
+    model = load_checkpoint(checkpoint, device)
+    mapping = load_class_mapping(mapping_path)
+    if set(mapping) != set(range(model.num_classes)) or len(set(mapping.values())) != len(mapping):
+        raise ValueError('Checkpoint and class mapping are incompatible')
+    dataset = ImageFolder(test_dir, transform=get_transforms('test'))
+    truth, predicted, probabilities = [], [], []
+    for images, labels in DataLoader(dataset, batch_size=batch_size, shuffle=False):
+        with torch.inference_mode():
+            logits, _ = model(images.to(device))
+            probs = logits.softmax(1).cpu()
+        truth.extend(dataset.classes[i] for i in labels.tolist())
+        predicted.extend(mapping[i] for i in probs.argmax(1).tolist())
+        probabilities.extend(probs.max(1).values.tolist())
+        print(f'Evaluated {len(truth)}/{len(dataset)}', flush=True)
+    names = sorted(set(truth) | set(mapping.values()))
+    supported = [i for i, name in enumerate(truth) if name in mapping.values()]
+    report = {
+        'checkpoint': str(checkpoint),
+        'checkpoint_sha256': hashlib.sha256(Path(checkpoint).read_bytes()).hexdigest(),
+        'test_directory': str(test_dir), 'samples': len(truth),
+        'unsupported_classes': sorted(set(truth) - set(mapping.values())),
+        'accuracy_all_classes': accuracy_score(truth, predicted),
+        'macro_f1_all_classes': f1_score(truth, predicted, labels=names, average='macro', zero_division=0),
+        'accuracy_supported_classes': accuracy_score([truth[i] for i in supported], [predicted[i] for i in supported]),
+        'per_class': classification_report(truth, predicted, labels=names, output_dict=True, zero_division=0),
+        'predictions': [{'file': str(Path(p).relative_to(test_dir)), 'expected': y, 'predicted': yp, 'score': score}
+                        for (p, _), y, yp, score in zip(dataset.samples, truth, predicted, probabilities)],
+        'limitations': 'Folder labels are not independently reviewed. No patient-level split metadata is available. Scores are uncalibrated.'
+    }
+    Path(output).parent.mkdir(parents=True, exist_ok=True)
+    Path(output).write_text(json.dumps(report, indent=2))
+    print(json.dumps({k:v for k,v in report.items() if k not in ('per_class', 'predictions')}, indent=2))
+    return report
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser()
+    p.add_argument('--checkpoint', default=str(ROOT/'models/convnext_skin_best.pth'))
+    p.add_argument('--mapping', default=str(ROOT/'models/class_mapping.json'))
+    p.add_argument('--test-dir', default=str(ROOT/'data/raw_images/test'))
+    p.add_argument('--output', default=str(ROOT/'outputs/reports/baseline_evaluation.json'))
+    a = p.parse_args()
+    evaluate(a.checkpoint, a.mapping, a.test_dir, a.output)
