@@ -54,10 +54,22 @@ macro F1 (0.636) was at the 9th epoch.
 
 ## Status
 
-`finetune-convnext-v1` is **not connected to the app**. Weights stay local in
-`models/candidates/finetune-convnext-v1/` (git-ignored). Using it in the app needs the
-loader to accept the `research-classifier-v2` format and its full-image padding
-preprocessing, and Grad-CAM pointed at the new backbone.
+The app can run `finetune-convnext-v1` behind a switch; **the default is still the
+active model** because of the melanoma regression. Weights stay local in
+`models/candidates/finetune-convnext-v1/` (git-ignored).
+
+To try it, set this in the root `.env` and restart `./start.sh`:
+
+```bash
+MODEL_PATH=models/candidates/finetune-convnext-v1/best.pt
+```
+
+To switch back, restore `MODEL_PATH=models/candidates/head-refit/convnext_skin_best.pth`.
+
+The loader detects the `research-classifier-v1/v2` format, uses the class list stored in
+the checkpoint (so `CLASS_MAPPING_PATH` is ignored for it), and switches image, video and
+heatmap-regeneration preprocessing to full-image padding. Grad-CAM uses the same ConvNeXt
+layer. Saved results keep the model version that produced them.
 
 ## Reproduce
 

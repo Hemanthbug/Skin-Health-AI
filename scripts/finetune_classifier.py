@@ -7,7 +7,7 @@ after selection. Nothing here changes the deployed model.
 
     venv/bin/python scripts/finetune_classifier.py
 """
-import argparse, hashlib, json, math, sys, time
+import argparse, hashlib, json, math, random, sys, time
 from collections import Counter
 from pathlib import Path
 import numpy as np
@@ -51,10 +51,11 @@ def main():
     ap.add_argument('--split', type=Path, default=ROOT / 'models/candidates/fresh-backbones-v1/split.json')
     ap.add_argument('--backbone', default='convnext_tiny.in12k_ft_in1k')
     ap.add_argument('--epochs', type=int, default=15)
+    ap.add_argument('--seed', type=int, default=42, help='training randomness only; the data split is fixed')
     ap.add_argument('--output', type=Path, default=ROOT / 'models/candidates/finetune-convnext-v1')
     a = ap.parse_args()
     a.output.mkdir(parents=True, exist_ok=False)
-    torch.manual_seed(42); np.random.seed(42)
+    torch.manual_seed(a.seed); np.random.seed(a.seed); random.seed(a.seed)
     device = torch.device('cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu')
 
     split = json.loads(a.split.read_text())
@@ -114,7 +115,7 @@ def main():
     with torch.inference_mode():
         for images in DataLoader(Images(test), batch_size=32):
             pred.extend(classes[i] for i in model(images.to(device)).argmax(1).cpu().tolist())
-    report = {'backbone': a.backbone, 'selected': best, 'history': history,
+    report = {'backbone': a.backbone, 'seed': a.seed, 'selected': best, 'history': history,
               'train_count': len(train), 'validation_count': len(val), 'test_count': len(test),
               'test': metrics([r['label'] for r in test], pred), 'promoted': False,
               'unsupported_test_classes': sorted({r['label'] for r in test} - set(classes)),

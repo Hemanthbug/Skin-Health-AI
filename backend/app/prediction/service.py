@@ -47,7 +47,8 @@ settings = get_settings()
 
 
 def preprocess_image(image_path: str) -> torch.Tensor:
-    transform = get_transforms("inference")
+    from app.ml.model_loader import get_inference_transform
+    transform = get_inference_transform()
     with Image.open(image_path) as source:
         img = ImageOps.exif_transpose(source).convert("RGB")
     return transform(img).unsqueeze(0)

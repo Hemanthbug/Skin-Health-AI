@@ -18,6 +18,7 @@ _model = None
 _class_mapping: dict[int, str] = {}
 _device: torch.device | None = None
 _model_info: dict = {}
+_preprocessing: str = "center-crop-224"
 
 
 def get_device() -> torch.device:
@@ -45,6 +46,11 @@ def load_image_model(model_path: str, class_mapping_path: str) -> bool:
     mp = Path(model_path)
     cp = Path(class_mapping_path)
 
+    if mp.exists():
+        from app.ml.research_classifier import is_candidate_checkpoint
+        if is_candidate_checkpoint(mp):
+            return _load_research_candidate(mp)
+
     if not mp.exists():
         logger.warning(
             "ConvNeXt checkpoint not found at %s. "
@@ -69,10 +75,12 @@ def load_image_model(model_path: str, class_mapping_path: str) -> bool:
         if embedded and {int(k):v for k,v in embedded.items()} != mapping:
             raise ValueError("Class mapping order differs from the checkpoint metadata")
         import hashlib
-        _model, _class_mapping = candidate, mapping
+        global _preprocessing
+        _model, _class_mapping, _preprocessing = candidate, mapping, "center-crop-224"
         _model_info = {
             "name": "ConvNeXt-Tiny", "classes": len(mapping), "calibrated": False,
             "version": hashlib.sha256(mp.read_bytes()).hexdigest()[:16],
+            "preprocessing": _preprocessing,
         }
         logger.info(
             "ConvNeXt loaded: %d classes, device=%s", len(_class_mapping), device
@@ -82,6 +90,43 @@ def load_image_model(model_path: str, class_mapping_path: str) -> bool:
         _model, _class_mapping, _model_info = None, {}, {}
         logger.error("Failed to load ConvNeXt: %s", exc)
         return False
+
+
+def _load_research_candidate(mp) -> bool:
+    """Load a research-classifier checkpoint. Its class list is embedded, so
+    CLASS_MAPPING_PATH is not used for it."""
+    global _model, _class_mapping, _model_info, _preprocessing
+    try:
+        import hashlib
+        from app.ml.research_classifier import AppModelAdapter, load_candidate
+        device = get_device()
+        inner, classes = load_candidate(mp)
+        if len(set(classes)) != len(classes):
+            raise ValueError("Candidate class list has duplicates")
+        _model = AppModelAdapter(inner, classes).to(device).eval()
+        _class_mapping = dict(enumerate(classes))
+        _preprocessing = "full-image-pad-224"
+        _model_info = {
+            "name": "ConvNeXt-Tiny (fine-tuned candidate)", "classes": len(classes),
+            "calibrated": False, "version": hashlib.sha256(mp.read_bytes()).hexdigest()[:16],
+            "preprocessing": _preprocessing,
+        }
+        logger.info("Research candidate loaded: %d classes, device=%s, preprocessing=%s",
+                    len(classes), device, _preprocessing)
+        return True
+    except Exception as exc:
+        _model, _class_mapping, _model_info = None, {}, {}
+        logger.error("Failed to load research candidate: %s", exc)
+        return False
+
+
+def get_inference_transform():
+    """Preprocessing that matches the loaded model."""
+    if _preprocessing == "full-image-pad-224":
+        from app.ml.research_classifier import research_transform
+        return research_transform()
+    from app.ml.transforms import get_transforms
+    return get_transforms("inference")
 
 
 def get_image_model():

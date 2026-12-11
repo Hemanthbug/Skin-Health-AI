@@ -152,7 +152,8 @@ def _bgr_to_tensor(frame_bgr: np.ndarray) -> torch.Tensor:
     """Convert OpenCV BGR frame → normalised (1,3,224,224) tensor."""
     rgb  = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
     pil  = Image.fromarray(rgb)
-    tfm  = get_transforms("inference")
+    from app.ml.model_loader import get_inference_transform
+    tfm  = get_inference_transform()
     return tfm(pil).unsqueeze(0)
 
 

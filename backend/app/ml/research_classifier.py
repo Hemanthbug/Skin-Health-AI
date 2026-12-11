@@ -45,3 +45,31 @@ def load_candidate(path):
     model.load_state_dict(state['state_dict'])
     model.eval()
     return model, state['classes']
+
+
+def is_candidate_checkpoint(path) -> bool:
+    """True if the file is a research-classifier checkpoint (v1 or v2)."""
+    try:
+        state = torch.load(path, map_location='cpu', weights_only=True)
+    except Exception:
+        return False
+    return isinstance(state, dict) and state.get('format') in {'research-classifier-v1', 'research-classifier-v2'}
+
+
+class AppModelAdapter(nn.Module):
+    """Expose a ResearchClassifier through the app's model interface.
+
+    The app expects ``model(x) -> (logits, embedding)``, ``num_classes`` and
+    ``backbone.stages`` (for Grad-CAM). Features are computed once per forward so
+    Grad-CAM hooks see a single, consistent pass.
+    """
+    def __init__(self, inner: ResearchClassifier, classes):
+        super().__init__()
+        self.inner = inner
+        self.backbone = inner.backbone
+        self.num_classes = len(classes)
+        self.checkpoint_metadata = {}
+
+    def forward(self, x):
+        features = self.inner.features(x)
+        return self.inner.head(features) * self.inner.scale, features
