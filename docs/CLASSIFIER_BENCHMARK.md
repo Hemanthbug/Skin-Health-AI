@@ -1,0 +1,68 @@
+# Classifier benchmark — December 11, 2026
+
+All three models are scored on the same 682-image audited test manifest
+(`outputs/reports/dataset-review/manifest.json`), with folder labels as the reference.
+Model and epoch choices used validation data only; the test split was scored once.
+
+| Model | Training | Test accuracy | Test macro F1 |
+| --- | --- | ---: | ---: |
+| Active model (`models/candidates/head-refit`) | Original encoder + refit head | 51.2% | 0.331 |
+| `fresh-backbones-v1` | Frozen ImageNet ConvNeXt-Tiny, linear head | 51.9% | 0.318 |
+| `finetune-convnext-v1` | ImageNet ConvNeXt-Tiny fine-tuned end to end | **65.8%** | **0.414** |
+
+Fine-tuning setup (`scripts/finetune_classifier.py`): `convnext_tiny.in12k_ft_in1k`,
+1,817 training and 455 validation images (the split saved by
+`scripts/benchmark_classifiers.py`), full image padded to 224 px, random crops/flips/
+rotation/colour jitter, square-root inverse-frequency class weights, label smoothing 0.1,
+AdamW with cosine schedule, 15 epochs on Apple MPS (~1 min/epoch). The best validation
+macro F1 (0.636) was at the 9th epoch.
+
+## Per-class test F1 (classes with 5+ test images)
+
+| Class | Test images | Active | Fine-tuned |
+| --- | ---: | ---: | ---: |
+| Acne and Rosacea | 230 | 0.65 | 0.82 |
+| Actinic Keratosis / BCC / malignant | 120 | 0.70 | 0.80 |
+| Warts / Molluscum / viral | 49 | 0.56 | 0.65 |
+| Tinea / fungal | 40 | 0.31 | 0.63 |
+| Vascular Tumors | 37 | 0.39 | 0.51 |
+| Seborrheic Keratoses / benign tumors | 31 | 0.48 | 0.63 |
+| Pigmentation disorders | 28 | 0.17 | 0.42 |
+| Systemic Disease | 27 | 0.43 | 0.54 |
+| Lupus / connective tissue | 25 | 0.41 | 0.70 |
+| Psoriasis / Lichen Planus | 23 | 0.35 | 0.53 |
+| Atopic Dermatitis | 23 | 0.53 | 0.64 |
+| Cellulitis / Impetigo / bacterial | 14 | 0.19 | 0.37 |
+| Poison Ivy / contact dermatitis | 13 | 0.31 | 0.38 |
+| Exanthems / drug eruptions | 6 | 0.18 | 0.27 |
+| **Melanoma / Nevi and Moles** | 5 | 0.50 | **0.20** |
+| **Herpes / HPV / STDs** | 5 | 0.46 | **0.00** |
+
+## How to read this
+
+- The fine-tuned model is better on 14 of 16 classes with 5+ test images.
+- **It is worse on Melanoma and Herpes.** Each has only five test images, so the numbers
+  are noisy, but melanoma is the highest-stakes class and needs more data before any
+  deployment decision.
+- Classes with 1–3 test images (Urticaria, Bullous, Vasculitis, Eczema) cannot be judged.
+  Bullous Disease has no training images and cannot be predicted.
+- The fine-tuned model starts from ImageNet weights and never saw the test images. The
+  active model's original encoder has unknown provenance and may have, so the real gap
+  may be larger than shown.
+- Labels are unreviewed folder names, there is one seed, no patient grouping, and scores
+  are uncalibrated. This is a development benchmark, not clinical validation.
+
+## Status
+
+`finetune-convnext-v1` is **not connected to the app**. Weights stay local in
+`models/candidates/finetune-convnext-v1/` (git-ignored). Using it in the app needs the
+loader to accept the `research-classifier-v2` format and its full-image padding
+preprocessing, and Grad-CAM pointed at the new backbone.
+
+## Reproduce
+
+```bash
+venv/bin/python scripts/prepare_review_dataset.py
+venv/bin/python scripts/benchmark_classifiers.py      # writes the split + linear-probe baseline
+venv/bin/python scripts/finetune_classifier.py         # end-to-end fine-tune on that split
+```
