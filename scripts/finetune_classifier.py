@@ -52,6 +52,10 @@ def main():
     ap.add_argument('--backbone', default='convnext_tiny.in12k_ft_in1k')
     ap.add_argument('--epochs', type=int, default=15)
     ap.add_argument('--seed', type=int, default=42, help='training randomness only; the data split is fixed')
+    ap.add_argument('--ham-mel', action='store_true',
+                    help='add all HAM10000 melanoma images to TRAINING only (melanoma/moles class)')
+    ap.add_argument('--ham-nv', type=int, default=0,
+                    help='also add this many HAM10000 nevus images (one per lesion) to training only')
     ap.add_argument('--output', type=Path, default=ROOT / 'models/candidates/finetune-convnext-v1')
     a = ap.parse_args()
     a.output.mkdir(parents=True, exist_ok=False)
@@ -66,6 +70,26 @@ def main():
 
     t0 = time.time(); tr_img = load_cached(train); va_img = load_cached(val)
     print(f'cached images in {time.time()-t0:.0f}s', flush=True)
+
+    # Optional extra training data. Validation and test stay Dermnet-only, so the
+    # epoch choice and test score are comparable with runs that don't use HAM10000.
+    ham_added = {'mel': 0, 'nv': 0}
+    if a.ham_mel or a.ham_nv:
+        import csv
+        ham = ROOT / 'data/external/ham10000'
+        meta = list(csv.DictReader(open(ham / 'HAM10000_metadata.tab'), delimiter='\t'))
+        target = idx['Melanoma Skin Cancer Nevi and Moles']
+        picks = [m for m in meta if a.ham_mel and m['dx'] == 'mel']
+        if a.ham_nv:
+            rng = random.Random(a.seed); first = {}
+            for m in meta:
+                if m['dx'] == 'nv': first.setdefault(m['lesion_id'], m)
+            picks += rng.sample(sorted(first.values(), key=lambda m: m['image_id']), a.ham_nv)
+        pad = FullImage(256)
+        for m in picks:
+            tr_img.append(pad(load_oriented_rgb(ham / 'images' / f"{m['image_id']}.jpg")))
+            y_tr.append(target); ham_added[m['dx']] += 1
+        print(f'added HAM10000 to training: {ham_added}', flush=True)
 
     aug = T.Compose([T.RandomResizedCrop(224, scale=(0.5, 1.0), ratio=(0.8, 1.25)),
                      T.RandomHorizontalFlip(), T.RandomVerticalFlip(), T.RandomRotation(20),
@@ -115,7 +139,7 @@ def main():
     with torch.inference_mode():
         for images in DataLoader(Images(test), batch_size=32):
             pred.extend(classes[i] for i in model(images.to(device)).argmax(1).cpu().tolist())
-    report = {'backbone': a.backbone, 'seed': a.seed, 'selected': best, 'history': history,
+    report = {'backbone': a.backbone, 'seed': a.seed, 'ham_added': ham_added, 'selected': best, 'history': history,
               'train_count': len(train), 'validation_count': len(val), 'test_count': len(test),
               'test': metrics([r['label'] for r in test], pred), 'promoted': False,
               'unsupported_test_classes': sorted({r['label'] for r in test} - set(classes)),

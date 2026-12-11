@@ -92,3 +92,38 @@ venv/bin/python scripts/prepare_review_dataset.py
 venv/bin/python scripts/benchmark_classifiers.py      # writes the split + linear-probe baseline
 venv/bin/python scripts/finetune_classifier.py         # end-to-end fine-tune on that split
 ```
+
+## Melanoma experiment: adding HAM10000 to training (December 11, 2026)
+
+Same settings as seed 42, plus 1,113 HAM10000 melanoma and 500 HAM10000 mole images
+(one per lesion) added to **training only**, labelled as the melanoma/moles class.
+Validation and test stay Dermnet-only. Melanoma was then checked on DDI clinical photos,
+which no model has trained on or been selected with (`scripts/eval_melanoma_ddi.py`).
+
+| DDI clinical photos put in the melanoma/moles class | Seed 42 (no HAM) | + HAM10000 |
+| --- | ---: | ---: |
+| Melanoma (21) | 0 (0%) | 4 (19%) |
+| — skin I–II / III–IV / V–VI (7 each) | 0 / 0 / 0 | 2 / 1 / 1 |
+| Moles (141) | 0 (0%) | 15 (11%) |
+| Other conditions — false alarms (494) | 5 (1%) | 24 (5%) |
+
+| Dermnet audited test (682) | Seed 42 | + HAM10000 |
+| --- | ---: | ---: |
+| Accuracy | 65.8% | 68.0% |
+| Macro F1 | 0.414 | 0.412 |
+| Melanoma recall (5 images) | 1 of 5 | 0 of 5 |
+
+**Verdict: not promoted.** Dermatoscope images moved melanoma detection on clinical
+photos from 0 to 4 of 21, but it still misses about four in five, false alarms rose
+five-fold, and Dermnet melanoma recall did not improve. The groups are tiny (7 melanomas
+per skin tone), so only the direction is meaningful. The domain gap between dermatoscope
+close-ups and clinical/phone photos is the limiting factor; clinical melanoma photos
+(Fitzpatrick17k, or open-licensed ISIC clinical images) are needed.
+
+Reproduce:
+
+```bash
+venv/bin/python scripts/finetune_classifier.py --seed 42 --ham-mel --ham-nv 500 \
+  --output models/candidates/finetune-convnext-ham-mel-v1
+venv/bin/python scripts/eval_melanoma_ddi.py --checkpoint models/candidates/finetune-convnext-ham-mel-v1/best.pt
+```
