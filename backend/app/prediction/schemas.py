@@ -72,10 +72,24 @@ class DiseaseContextOut(BaseModel):
     risk: str
 
 
+class CertaintyOut(BaseModel):
+    status: Literal["confident", "not_sure", "uncalibrated"]
+    title: str
+    message: str
+    threshold: float | None = None
+    tested_accuracy: float | None = None
+
+
+def default_certainty() -> CertaintyOut:
+    from app.ml.confidence_policy import assess
+    return CertaintyOut(**assess(0.0, None))
+
+
 class PredictionOut(BaseModel):
     predicted_class: str
     confidence: float
     top_3_predictions: list[TopPrediction]
+    certainty: CertaintyOut = Field(default_factory=default_certainty)
 
 
 class ExplainabilityOut(BaseModel):

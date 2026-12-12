@@ -47,7 +47,9 @@ def load_image_model(model_path: str, class_mapping_path: str) -> bool:
     cp = Path(class_mapping_path)
 
     if mp.exists():
-        from app.ml.research_classifier import is_candidate_checkpoint
+        from app.ml.research_classifier import is_candidate_checkpoint, is_ensemble_manifest
+        if is_ensemble_manifest(mp):
+            return _load_research_ensemble(mp)
         if is_candidate_checkpoint(mp):
             return _load_research_candidate(mp)
 
@@ -82,6 +84,7 @@ def load_image_model(model_path: str, class_mapping_path: str) -> bool:
             "version": hashlib.sha256(mp.read_bytes()).hexdigest()[:16],
             "preprocessing": _preprocessing,
         }
+        _attach_policy(mp)
         logger.info(
             "ConvNeXt loaded: %d classes, device=%s", len(_class_mapping), device
         )
@@ -111,6 +114,7 @@ def _load_research_candidate(mp) -> bool:
             "calibrated": False, "version": hashlib.sha256(mp.read_bytes()).hexdigest()[:16],
             "preprocessing": _preprocessing,
         }
+        _attach_policy(mp)
         logger.info("Research candidate loaded: %d classes, device=%s, preprocessing=%s",
                     len(classes), device, _preprocessing)
         return True
@@ -118,6 +122,48 @@ def _load_research_candidate(mp) -> bool:
         _model, _class_mapping, _model_info = None, {}, {}
         logger.error("Failed to load research candidate: %s", exc)
         return False
+
+
+def _load_research_ensemble(mp) -> bool:
+    """Load a JSON manifest of research-classifier checkpoints and average them."""
+    global _model, _class_mapping, _model_info, _preprocessing
+    try:
+        import hashlib
+        from app.ml.research_classifier import EnsembleAdapter, load_ensemble
+        device = get_device()
+        members, classes, files = load_ensemble(mp)
+        if len(set(classes)) != len(classes):
+            raise ValueError("Ensemble class list has duplicates")
+        digest = hashlib.sha256(mp.read_bytes())
+        for f in files:
+            digest.update(f.read_bytes())
+        _model = EnsembleAdapter(members, classes).to(device).eval()
+        _class_mapping = dict(enumerate(classes))
+        _preprocessing = "full-image-pad-224"
+        _model_info = {
+            "name": f"ConvNeXt ensemble ({len(members)} models)", "classes": len(classes),
+            "calibrated": False, "version": digest.hexdigest()[:16],
+            "preprocessing": _preprocessing,
+        }
+        _attach_policy(mp)
+        logger.info("Research ensemble loaded: %d members, %d classes, device=%s",
+                    len(members), len(classes), device)
+        return True
+    except Exception as exc:
+        _model, _class_mapping, _model_info = None, {}, {}
+        logger.error("Failed to load research ensemble: %s", exc)
+        return False
+
+
+def _attach_policy(mp) -> None:
+    from app.ml.confidence_policy import load_policy
+    policy = load_policy(mp, _model_info["version"])
+    _model_info["confidence_policy"] = policy
+    _model_info["calibrated"] = policy is not None
+
+
+def get_confidence_policy() -> dict | None:
+    return _model_info.get("confidence_policy")
 
 
 def get_inference_transform():

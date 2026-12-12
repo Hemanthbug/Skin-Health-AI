@@ -91,6 +91,9 @@ async def run_image_prediction(
     top3            = result["top_k_predictions"]
     from app.recommendation.safety import melanoma_safety_alert
     safety_alert    = melanoma_safety_alert(result["class_scores"])
+    from app.ml.confidence_policy import assess
+    from app.ml.model_loader import get_confidence_policy
+    certainty       = assess(confidence, get_confidence_policy(), "image")
     pred_class_idx  = next((k for k, v in class_mapping.items() if v == predicted_class), 0)
     n_classes       = len(class_mapping)
 
@@ -198,6 +201,7 @@ async def run_image_prediction(
         "explainability": explainability.model_dump(),
         "model": get_model_info(),
         "safety_alert": safety_alert,
+        "certainty": certainty,
     }
     db_rec = RecommendationRecord(
         analysis_id=db_analysis.id,
@@ -223,6 +227,7 @@ async def run_image_prediction(
         prediction=PredictionOut(
             predicted_class=predicted_class, confidence=confidence,
             top_3_predictions=[TopPrediction(**p) for p in top3],
+            certainty=certainty,
         ),
         skin_layer=skin_layer,
         disease_context=disease_ctx,

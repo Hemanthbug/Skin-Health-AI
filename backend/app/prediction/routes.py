@@ -192,6 +192,8 @@ async def get_analysis(
             predicted_class   = pred.prediction_class,
             confidence        = pred.confidence,
             top_3_predictions = [TopPrediction(**p) for p in (pred.top_3_predictions or [])],
+            # Replay the certainty shown at analysis time; older records were never assessed.
+            **({"certainty": metadata["certainty"]} if metadata.get("certainty") else {}),
         ),
         skin_layer      = SkinLayerInfo(
             primary_layer = pred.primary_layer or "Epidermis",

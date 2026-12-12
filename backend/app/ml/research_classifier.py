@@ -73,3 +73,59 @@ class AppModelAdapter(nn.Module):
     def forward(self, x):
         features = self.inner.features(x)
         return self.inner.head(features) * self.inner.scale, features
+
+
+ENSEMBLE_FORMAT = 'research-ensemble-v1'
+
+
+def is_ensemble_manifest(path) -> bool:
+    """True if the file is a JSON manifest listing research-classifier members."""
+    import json
+    from pathlib import Path
+    path = Path(path)
+    if path.suffix != '.json' or not path.is_file():
+        return False
+    try:
+        return json.loads(path.read_text()).get('format') == ENSEMBLE_FORMAT
+    except Exception:
+        return False
+
+
+def load_ensemble(path):
+    """Load every member listed in an ensemble manifest (paths relative to it)."""
+    import json
+    from pathlib import Path
+    path = Path(path)
+    manifest = json.loads(path.read_text())
+    if manifest.get('format') != ENSEMBLE_FORMAT or len(manifest.get('members', [])) < 2:
+        raise ValueError('Ensemble manifest needs format research-ensemble-v1 and at least 2 members')
+    members, classes, files = [], None, []
+    for rel in manifest['members']:
+        member_path = (path.parent / rel).resolve()
+        model, member_classes = load_candidate(member_path)
+        if classes is not None and member_classes != classes:
+            raise ValueError(f'Class list differs in ensemble member {rel}')
+        classes = member_classes
+        members.append(model); files.append(member_path)
+    return members, classes, files
+
+
+class EnsembleAdapter(nn.Module):
+    """Average the class probabilities of several ResearchClassifiers.
+
+    Returns log(mean probability) as logits, so the app's softmax gives back the
+    averaged probabilities exactly. Grad-CAM hooks the first member's last stage;
+    the gradient still comes from the ensemble output.
+    """
+    def __init__(self, members, classes):
+        super().__init__()
+        self.members = nn.ModuleList(members)
+        self.backbone = members[0].backbone
+        self.num_classes = len(classes)
+        self.checkpoint_metadata = {}
+
+    def forward(self, x):
+        features = [m.features(x) for m in self.members]
+        probs = torch.stack([torch.softmax(m.head(f) * m.scale, dim=1)
+                             for m, f in zip(self.members, features)]).mean(0)
+        return torch.log(probs.clamp_min(1e-12)), features[0]

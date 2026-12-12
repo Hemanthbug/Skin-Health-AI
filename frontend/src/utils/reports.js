@@ -30,6 +30,7 @@ export function buildReport(data) {
     `Input: ${data.input_type}`, `Model version: ${data.model_info?.version || 'Not recorded'}`,
     `Tracking label: ${data.journal?.tracking_label || 'Not recorded'}`,
     '', 'POSSIBLE CONDITIONS — UNCONFIRMED MODEL OUTPUT',
+    `Model certainty: ${data.prediction?.certainty?.title || 'Unconfirmed result'}. ${data.prediction?.certainty?.message || ''}`.trim(),
     ...rankedPredictions(data).map(p => `${conditionName(p.class_name)}: ${(p.confidence * 100).toFixed(1)}% model score`),
     'Scores are uncalibrated class rankings, not diagnostic accuracy, disease probability or severity.',
     'This report is not a prescription. No medicine is selected from the image.',
