@@ -88,6 +88,8 @@ async def run_video_prediction(
     predicted_class = video_result.predicted_class
     confidence      = video_result.confidence
     top3            = video_result.top_3_predictions
+    from app.recommendation.safety import melanoma_safety_alert
+    safety_alert    = melanoma_safety_alert(video_result.class_scores or top3)
 
     pred_class_idx = next(
         (k for k, v in class_mapping.items() if v == predicted_class), 0
@@ -202,6 +204,7 @@ async def run_video_prediction(
 
     rec_dict["analysis_metadata"] = {
         "model": get_model_info(), "explainability": explainability.model_dump(),
+        "safety_alert": safety_alert,
         "video": {"n_frames_total": video_result.n_frames_total,
                   "n_frames_analysed": video_result.n_frames_analysed,
                   "gradcam_frames": [frame.model_dump() for frame in gc_frames]},
@@ -225,6 +228,7 @@ async def run_video_prediction(
         analysis_id       = db_analysis.id,
         input_type        = "video",
         status            = "completed",
+        safety_alert      = safety_alert,
         prediction        = PredictionOut(
             predicted_class   = predicted_class,
             confidence        = confidence,

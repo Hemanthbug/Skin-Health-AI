@@ -27,6 +27,29 @@ def default_triage() -> TriageOut:
     return TriageOut(**review_guidance())
 
 
+class WarningSign(BaseModel):
+    key: str
+    label: str
+
+
+class SafetyAlertOut(BaseModel):
+    rule_version: str
+    triggered: bool
+    melanoma_score: float | None = None
+    reasons: list[str] = Field(default_factory=list)
+    title: str
+    message: str
+    next_step: str
+    model_limit: str
+    warning_signs: list[WarningSign]
+    source: str
+
+
+def default_safety_alert() -> SafetyAlertOut:
+    from app.recommendation.safety import melanoma_safety_alert
+    return SafetyAlertOut(**melanoma_safety_alert([]))
+
+
 class TopPrediction(BaseModel):
     class_name: str
     confidence: float
@@ -87,6 +110,7 @@ class VideoFrameGradCam(BaseModel):
 
 class ImagePredictionResponse(BaseModel):
     triage: TriageOut = Field(default_factory=default_triage)
+    safety_alert: SafetyAlertOut = Field(default_factory=default_safety_alert)
     analysis_id: int
     n_frames_total: int | None = None
     n_frames_analysed: int | None = None
@@ -109,6 +133,7 @@ class ImagePredictionResponse(BaseModel):
 
 class VideoPredictionResponse(BaseModel):
     triage: TriageOut = Field(default_factory=default_triage)
+    safety_alert: SafetyAlertOut = Field(default_factory=default_safety_alert)
     analysis_id:      int
     input_type:       str = "video"
     status:           str = "completed"
@@ -135,6 +160,7 @@ class VideoPredictionResponse(BaseModel):
 
 class AnalysisHistoryItem(BaseModel):
     triage: TriageOut = Field(default_factory=default_triage)
+    safety_alert: SafetyAlertOut = Field(default_factory=default_safety_alert)
     analysis_id: int
     input_type: str
     status: str

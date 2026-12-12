@@ -6,6 +6,7 @@ import ExplanationPanel from '../components/ExplanationPanel'
 import AnalysisJournal from '../components/AnalysisJournal'
 import PredictionSummary from '../components/PredictionSummary'
 import MedicineLibrary from '../components/MedicineLibrary'
+import SafetyAlert from '../components/SafetyAlert'
 import { exportReport } from '../utils/reports'
 import { getTriage } from '../utils/triage'
 import { ArrowLeft, ArrowRight, Download, Printer, AlertTriangle } from 'lucide-react'
@@ -16,9 +17,10 @@ export default function Result() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [signs, setSigns] = useState([])
   useEffect(() => {
     let active = true
-    setLoading(true); setData(null); setError('')
+    setLoading(true); setData(null); setError(''); setSigns([])
     getAnalysis(id).then(r => { if (active) setData(r.data) }).catch(() => {
       if (!active) return
       if (String(location.state?.result?.analysis_id) === id) setData(location.state.result)
@@ -30,6 +32,11 @@ export default function Result() {
   if (loading) return <div className="min-h-screen bg-surface"><Navbar /><main role="status" className="max-w-5xl mx-auto px-6 py-20 text-center"><span className="spinner text-primary" /><p className="text-muted mt-3">Preparing your analysis…</p></main></div>
   if (error || !data) return <div className="min-h-screen bg-surface"><Navbar /><main className="max-w-2xl mx-auto px-6 py-20 text-center"><p role="alert" className="text-red-700 mb-4">{error || 'Result unavailable.'}</p><Link to="/history" className="btn-outline">Back to history</Link></main></div>
   const triage = getTriage(data)
+  const alert = data.safety_alert
+  const spotAlert = Boolean(alert?.triggered || signs.length)
+  const reportData = { ...data, safety_checks: signs }
+  const toggleSign = key => setSigns(s => s.includes(key) ? s.filter(k => k !== key) : [...s, key])
+  const safety = <SafetyAlert alert={alert} checked={signs} onToggle={toggleSign} />
   return <div className="min-h-screen bg-surface"><Navbar />
     <main className="analysis-workspace max-w-5xl mx-auto px-4 sm:px-6 py-8">
       <header className="flex flex-wrap items-center justify-between gap-4 mb-7">
@@ -38,12 +45,14 @@ export default function Result() {
           <p className="text-xs text-muted mt-1">Analysis #{data.analysis_id} · {data.input_type === 'video' ? 'Video' : 'Photo'} · {new Date(data.created_at).toLocaleString()}</p></div>
         <span className="text-xs bg-blue-50 text-blue-700 rounded-full px-3 py-2">Experimental result · not a diagnosis</span>
       </header>
+      {alert?.triggered && safety}
       <PredictionSummary data={data} />
+      {!alert?.triggered && safety}
       <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 mb-6">The model can be wrong, even with a high score. Confirm the condition before choosing treatment. A photo alone cannot establish a diagnosis or whether medical care is unnecessary.</p>
       <ExplanationPanel data={data} onUpdated={explainability => setData(d => ({ ...d, explainability }))} />
-      <MedicineLibrary key={data.analysis_id} data={data} />
+      <MedicineLibrary key={data.analysis_id} data={reportData} spotAlert={spotAlert} />
       <div className="flex flex-wrap gap-2 mb-6 print:hidden">
-        <button className="btn-outline flex items-center gap-2 text-sm" onClick={() => exportReport(data)}><Download className="w-4 h-4" />Download analysis report</button>
+        <button className="btn-outline flex items-center gap-2 text-sm" onClick={() => exportReport(reportData)}><Download className="w-4 h-4" />Download analysis report</button>
         <button className="editor-secondary" onClick={() => window.print()}><Printer className="w-4 h-4" />Print / Save PDF</button>
       </div>
       <section className="grid sm:grid-cols-2 gap-4 mb-6" aria-label="Symptom-based guidance">

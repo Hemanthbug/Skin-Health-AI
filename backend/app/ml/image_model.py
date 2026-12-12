@@ -126,8 +126,14 @@ def predict_image(
         for prob, idx in zip(top_probs, top_indices)
     ]
 
+    class_scores = [
+        {"class_name": class_mapping[i], "confidence": round(float(probs[i].item()), 4)}
+        for i in range(len(class_mapping))
+    ]
+
     return {
         "predicted_class": top_k_predictions[0]["class_name"],
+        "class_scores": class_scores,
         "confidence": top_k_predictions[0]["confidence"],
         "top_k_predictions": top_k_predictions,
         "embedding": embedding[0].cpu().tolist(),

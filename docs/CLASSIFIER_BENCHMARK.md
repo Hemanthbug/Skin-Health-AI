@@ -127,3 +127,24 @@ venv/bin/python scripts/finetune_classifier.py --seed 42 --ham-mel --ham-nv 500 
   --output models/candidates/finetune-convnext-ham-mel-v1
 venv/bin/python scripts/eval_melanoma_ddi.py --checkpoint models/candidates/finetune-convnext-ham-mel-v1/best.pt
 ```
+
+## Melanoma safety rule in the app (`melanoma-check-v1`)
+
+Code: `backend/app/recommendation/safety.py`; UI: `frontend/src/components/SafetyAlert.jsx`.
+
+Because the classifier misses most clinical melanomas, every result runs a two-part safety rule:
+
+1. **Model trigger.** The alert fires if the "Melanoma Skin Cancer Nevi and Moles" class is ranked in the top 3, or if its score is at least 10%. It uses every class score, not only the displayed top 3. When it fires, the results page shows a red "Have this spot checked for skin cancer" banner above the predictions and hides the medicine examples.
+2. **Warning signs the user ticks.** These are always shown: new spot, changing, ABCD, itching/bleeding, ugly duckling, and nail/palm/sole/mouth spots (relevant for darker skin). Ticking any one gives the same alert. The answers stay in the browser and go into the saved report only.
+
+Settings were chosen on the Dermnet **validation** split. They were then checked once on DDI with the active model (`head-refit`):
+
+| Rule | Val melanoma class (5) | Val other (450) | DDI melanoma (21) | DDI moles (141) | DDI other (494) |
+|---|---:|---:|---:|---:|---:|
+| Top-1 only (old behaviour) | 4 | 1 | 0 | 2 | 2 |
+| **Top-3 or score ≥ 10% (v1)** | 4 | 4 | **2** | 6 | 11 (2%) |
+| Score ≥ 2% | 4 | 8 | 3 | 10 | 17 |
+
+On clinical photos, no score threshold catches many melanomas. That is why the warning-sign checklist is always shown and the alert text never says a spot is safe. The fine-tuned candidate gives similar numbers under the top-3 rule: 2/21 DDI melanomas, with 20/494 false alarms.
+
+Previously saved analyses only stored the top 3, so their alert is rebuilt from those scores. New analyses store the alert built from all class scores.

@@ -97,6 +97,7 @@ async def get_history(
     )
     rows = (await db.execute(q)).all()
 
+    from app.recommendation.safety import melanoma_safety_alert
     items = [
         AnalysisHistoryItem(
             analysis_id     = analysis.id,
@@ -105,6 +106,7 @@ async def get_history(
             predicted_class = pred.prediction_class if pred else None,
             confidence      = pred.confidence       if pred else None,
             risk_level      = "uncertain",
+            safety_alert    = melanoma_safety_alert(pred.top_3_predictions if pred else []),
             created_at      = analysis.created_at,
             journal = {"tracking_label": journal.tracking_label, "notes": journal.notes} if journal else {},
         )
@@ -176,8 +178,14 @@ async def get_analysis(
     from app.recommendation.engine import build_recommendation
     rec_out = RecommendationOut(**build_recommendation(pred.prediction_class, pred.confidence))
 
+    from app.recommendation.safety import melanoma_safety_alert
+    # New records store the alert computed from every class score; legacy records
+    # only kept the top 3, which still covers the rank part of the rule.
+    safety_alert = metadata.get("safety_alert") or melanoma_safety_alert(pred.top_3_predictions)
+
     return ImagePredictionResponse(
         analysis_id     = analysis.id,
+        safety_alert    = safety_alert,
         input_type      = analysis.input_type,
         status          = analysis.status,
         prediction      = PredictionOut(

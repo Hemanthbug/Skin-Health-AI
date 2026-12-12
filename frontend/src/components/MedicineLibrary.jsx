@@ -3,7 +3,7 @@ import { BookOpen, ExternalLink } from 'lucide-react'
 import { MEDICINES } from '../utils/medicines'
 import { exportReport } from '../utils/reports'
 
-export default function MedicineLibrary({ data }) {
+export default function MedicineLibrary({ data, spotAlert = false }) {
   const [selected, setSelected] = useState('')
   const [failedImage, setFailedImage] = useState(false)
   const medicine = MEDICINES.find(m => m.id === selected)
@@ -18,6 +18,7 @@ export default function MedicineLibrary({ data }) {
       {data && <button onClick={() => exportReport(data)} className="btn-primary mt-4 print:hidden">Save report to show them</button>}
       <p className="text-xs text-slate-600 mt-2">Saving downloads a file. It does not send the report or book an appointment. If you have the warning symptoms below, seek help without waiting for a report review.</p>
     </div>
+    {spotAlert ? <p className="border-t border-slate-200 pt-4 text-sm text-red-900">Medicine examples are hidden because this spot should be checked for skin cancer first. Do not put creams or other treatments on it until a doctor has looked at it.</p> :
     <details className="border-t border-slate-200 pt-4 print:hidden">
     <summary className="cursor-pointer text-sm font-medium">Optional: learn about two example medicines</summary>
     <p className="text-sm text-muted my-4">These are US medicine-label examples, not treatments selected for you. This is a small reference library, not a list of all treatments.</p>
@@ -40,7 +41,7 @@ export default function MedicineLibrary({ data }) {
         <p className="text-xs text-muted">Source checked {medicine.checked}. Read the complete current label, including inactive ingredients, before use. This library does not verify availability or recall status.</p>
       </div>
     </article>}
-    </details>
+    </details>}
     <p className="text-xs text-muted mt-4">Prescription treatments require a licensed prescriber’s assessment. The app cannot issue a prescription or decide that medical care is unnecessary.</p>
   </section>
 }

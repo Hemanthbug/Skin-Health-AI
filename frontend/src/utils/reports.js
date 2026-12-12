@@ -9,6 +9,19 @@ export function downloadText(name, content, type = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+function safetyLines(data) {
+  const alert = data.safety_alert
+  if (!alert) return []
+  const checked = (alert.warning_signs || []).filter(s => (data.safety_checks || []).includes(s.key))
+  const urgent = alert.triggered || checked.length > 0
+  return ['', 'SKIN CANCER SAFETY CHECK',
+    urgent ? `ACTION: ${alert.next_step}` : 'The model did not flag melanoma. This does not mean the spot is harmless.',
+    ...(alert.reasons || []),
+    checked.length ? 'Warning signs reported by the user:' : 'Warning signs reported by the user: none ticked',
+    ...checked.map(s => `- ${s.label}`),
+    alert.model_limit, `Rule: ${alert.rule_version}. Source: ${alert.source}`]
+}
+
 export function buildReport(data) {
   const triage = getTriage(data)
   return [
@@ -20,6 +33,7 @@ export function buildReport(data) {
     ...rankedPredictions(data).map(p => `${conditionName(p.class_name)}: ${(p.confidence * 100).toFixed(1)}% model score`),
     'Scores are uncalibrated class rankings, not diagnostic accuracy, disease probability or severity.',
     'This report is not a prescription. No medicine is selected from the image.',
+    ...safetyLines(data),
     '', 'NEXT STEP', triage.next_step,
     '', 'GENERAL SYMPTOM GUIDANCE', triage.symptom_note,
     triage.emergency_advice, triage.prompt_advice, `Source: ${triage.guidance_source}`,

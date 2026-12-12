@@ -70,6 +70,7 @@ class VideoAnalysisResult:
     frame_results:      list[FrameResult]
     gradcam_frames:     list[dict]     # [{frame_path, overlay_url, class_name, confidence}]
     embedding:          list[float]    # average embedding across frames
+    class_scores:       list[dict] = field(default_factory=list)  # mean score for every class
 
 
 # ── Frame extraction ──────────────────────────────────────────────────────────
@@ -233,6 +234,7 @@ def aggregate_frame_results(
         "predicted_class":   predicted_class,
         "confidence":        confidence,
         "top_3_predictions": top_3,
+        "class_scores":      [{"class_name": c, "confidence": round(v, 4)} for c, v in sorted_classes],
         "avg_embedding":     avg_embedding,
     }
 
@@ -367,4 +369,5 @@ def process_video(
         frame_results     = frame_results,
         gradcam_frames    = gc_results,
         embedding         = agg["avg_embedding"],
+        class_scores      = agg["class_scores"],
     )
