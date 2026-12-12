@@ -1,0 +1,50 @@
+flowchart TB
+    main["main.py<br/>FastAPI app · CORS · startup loads the model"]
+
+    subgraph API["① HTTP layer (routers)"]
+        direction LR
+        authR["auth/routes<br/>/api/auth"]
+        predR["prediction/routes<br/>/api/predict · /api/history"]
+        envR["environment/routes<br/>/api/environment"]
+        kbR["recommendation/routes<br/>/api/knowledge"]
+        expR["explainability/routes<br/>/api/explain · /api/files"]
+    end
+
+    subgraph SVC["② Services"]
+        direction LR
+        authS["auth/service + security<br/>bcrypt · JWT"]
+        predS["prediction/service<br/>image pipeline"]
+        vidS["video/service + processor<br/>frames → aggregate"]
+        envS["environment/service<br/>OpenWeatherMap client"]
+    end
+
+    subgraph POL["③ Safety & guidance policies"]
+        direction LR
+        conf["ml/confidence_policy<br/>Likely · Not sure · Unconfirmed"]
+        safe["recommendation/safety<br/>melanoma rule + warning signs"]
+        eng["recommendation/engine<br/>+ guidance · disclaimer"]
+        kb["recommendation/disease_knowledge<br/>19-class knowledge base"]
+    end
+
+    subgraph ML["④ ML runtime"]
+        direction LR
+        loader["ml/model_loader<br/>singleton · picks model type"]
+        rc["ml/research_classifier<br/>classifier · adapters · ensemble"]
+        legacy["ml/image_model<br/>legacy ConvNeXt · predict_image()"]
+        cam["explainability/gradcam<br/>+ shap_explainer"]
+    end
+
+    subgraph DATA["⑤ Persistence"]
+        direction LR
+        dbm["database.py<br/>async SQLAlchemy"]
+        orm["*/models.py<br/>ORM entities"]
+        files["utils/file_utils<br/>upload checks · storage"]
+    end
+
+    main --> API
+    API --> SVC
+    SVC --> POL
+    SVC --> ML
+    SVC --> DATA
+    loader --> rc
+    loader --> legacy

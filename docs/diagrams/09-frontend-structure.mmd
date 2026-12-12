@@ -1,0 +1,32 @@
+flowchart LR
+    subgraph Pages
+        landing[Landing]
+        login[Login / Signup]
+        dash[Dashboard]
+        upload[Upload]
+        result[Result]
+        history[History]
+        profile[Profile]
+    end
+    subgraph Components
+        cropper[ImageCropper]
+        envc[EnvironmentCard]
+        summary[PredictionSummary<br/>+ certainty]
+        safety[SafetyAlert]
+        expl[ExplanationPanel / GradCamViewer]
+        meds[MedicineLibrary]
+        journal[AnalysisJournal]
+        table[HistoryTable / AnalysisComparison]
+    end
+    subgraph Utils
+        client["api/client.js<br/>axios, JWT interceptor"]
+        reports["utils/reports.js<br/>text report, CSV"]
+        medsdata["utils/medicines.js<br/>DailyMed references"]
+        crop["utils/cropGeometry.js"]
+    end
+    upload --> cropper & envc
+    cropper --> crop
+    result --> summary & safety & expl & meds & journal
+    history --> table
+    meds --> medsdata & reports
+    Pages --> client

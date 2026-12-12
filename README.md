@@ -6,6 +6,7 @@ optional local weather, a follow-up journal, comparison, and report export.
 **December 2026 update:** the local app uses a refitted 19-class classification head.
 The original checkpoint is preserved. Environmental SHAP has been disabled because
 the previous synthetic surrogate did not explain the image classifier.
+See [the system architecture and UML diagrams](docs/ARCHITECTURE.md) for how the parts fit together.
 See [the model audit](docs/MODEL_CARD.md) for metrics, limitations, and reproduction.
 The [latest error audit](docs/MODEL_ERROR_AUDIT.md) records remaining failure modes
 and the local review-queue workflow. The [dataset structure review](docs/DATASET_REVIEW.md)

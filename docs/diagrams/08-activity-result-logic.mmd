@@ -1,0 +1,15 @@
+flowchart TD
+    start([Class scores for all 19 classes]) --> top3{"Melanoma/moles class<br/>in top 3, or score ≥ 10%?"}
+    top3 -- yes --> alert["🔴 Red banner: 'Have this spot checked<br/>for skin cancer' (shown above results)<br/>Medicine examples hidden"]
+    top3 -- no --> check["Warning-sign checklist shown<br/>below results"]
+    check --> ticked{"User ticks any<br/>warning sign?"}
+    ticked -- yes --> alert
+    ticked -- no --> conf
+
+    alert --> conf{"Model has a valid<br/>confidence.json, and input is a photo?"}
+    conf -- no --> unc["ℹ️ 'Unconfirmed result'"]
+    conf -- yes --> thr{"Top score ≥ tested<br/>threshold (42.4%)?"}
+    thr -- yes --> likely["✅ 'Likely match: X'<br/>right ~91% of the time in testing"]
+    thr -- no --> unsure["❓ 'Not sure': retake photo<br/>or see a clinician"]
+
+    unc & likely & unsure --> always["Always shown: top-3 list, Grad-CAM,<br/>emergency symptoms, disclaimer,<br/>medicine reference (not a prescription)"]

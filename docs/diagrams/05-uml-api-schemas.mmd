@@ -1,0 +1,70 @@
+classDiagram
+    direction TB
+    class ImagePredictionResponse {
+        +analysis_id : int
+        +input_type : str
+        +status : str
+        +created_at : datetime
+        +journal : dict
+        +model_info : dict
+    }
+    class VideoPredictionResponse {
+        +n_frames_total : int
+        +n_frames_analysed : int
+        +gradcam_frames : list
+    }
+    class PredictionOut {
+        +predicted_class : str
+        +confidence : float
+        +top_3_predictions : list~TopPrediction~
+    }
+    class CertaintyOut {
+        +status : confident | not_sure | uncalibrated
+        +title : str
+        +message : str
+        +threshold : float
+        +tested_accuracy : float
+    }
+    class SafetyAlertOut {
+        +rule_version : str
+        +triggered : bool
+        +melanoma_score : float
+        +reasons : list~str~
+        +title, message, next_step, model_limit : str
+        +warning_signs : list~WarningSign~
+        +source : str
+    }
+    class TriageOut {
+        +status = review_required
+        +model_validated = False
+        +next_step, emergency_advice, prompt_advice : str
+    }
+    class ExplainabilityOut {
+        +gradcam_image_url : str
+        +model_input_url : str
+        +shap_plot_url : str
+    }
+    class RecommendationOut {
+        +risk = uncertain
+        +summary : str
+        +care_steps : list
+        +urgent_warning : list
+        +disclaimer : str
+    }
+    class DiseaseContextOut
+    class SkinLayerInfo
+    class TopPrediction {
+        +class_name : str
+        +confidence : float
+    }
+
+    ImagePredictionResponse *-- PredictionOut
+    ImagePredictionResponse *-- SafetyAlertOut
+    ImagePredictionResponse *-- TriageOut
+    ImagePredictionResponse *-- ExplainabilityOut
+    ImagePredictionResponse *-- RecommendationOut
+    ImagePredictionResponse *-- DiseaseContextOut
+    ImagePredictionResponse *-- SkinLayerInfo
+    PredictionOut *-- CertaintyOut
+    PredictionOut *-- "3" TopPrediction
+    VideoPredictionResponse ..|> ImagePredictionResponse : same fields + video

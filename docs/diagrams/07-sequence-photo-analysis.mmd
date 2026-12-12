@@ -1,0 +1,32 @@
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant W as React app<br/>(Upload → Result)
+    participant R as /api/predict/image
+    participant S as prediction/service
+    participant F as file_utils
+    participant M as model_loader<br/>(EnsembleAdapter)
+    participant P as confidence_policy
+    participant A as safety (melanoma rule)
+    participant E as recommendation/engine
+    participant G as gradcam
+    participant D as Database
+
+    U->>W: choose photo, crop/rotate in ImageCropper
+    W->>R: POST multipart image + JWT
+    R->>S: run_image_prediction(file, user)
+    S->>F: validate type/size, save to uploads/
+    S->>M: get_inference_transform(), model(tensor)
+    M-->>S: probabilities for all 19 classes
+    S->>P: assess(top score, policy)
+    P-->>S: Likely match / Not sure / Unconfirmed
+    S->>A: melanoma_safety_alert(all class scores)
+    A-->>S: triggered? + reasons + warning signs
+    S->>E: build_recommendation(...)
+    E-->>S: review-only guidance + disclaimer
+    S->>G: generate_gradcam(model, tensor, class)
+    G-->>S: heatmap overlay URL
+    S->>D: save file, analysis, prediction, recommendation (+metadata)
+    S-->>R: ImagePredictionResponse
+    R-->>W: JSON
+    W->>U: Result page: safety alert, predictions + certainty,<br/>heatmap, medicine reference, report download

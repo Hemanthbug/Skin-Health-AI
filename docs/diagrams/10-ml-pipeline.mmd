@@ -1,0 +1,20 @@
+flowchart LR
+    subgraph Data
+        raw[("Dermnet-derived<br/>data/raw_images<br/>(training only)")]
+        ham[("HAM10000<br/>dermoscopy")]
+        ddi[("DDI<br/>clinical, skin tones I–VI<br/>(evaluation only)")]
+    end
+    audit["audit_model_errors.py<br/>prepare_review_dataset.py<br/>pixel-hash dedup"]
+    split["split.json<br/>train 1817 · val 455 · test 682"]
+    bench["benchmark_classifiers.py<br/>frozen linear probes"]
+    ft["finetune_classifier.py<br/>ConvNeXt Tiny×3, Small, Base"]
+    ens["ensemble.json<br/>(5 members)"]
+    cal["calibrate_confidence.py<br/>threshold on val, test once"]
+    melc["eval_melanoma_ddi.py<br/>skin-tone melanoma check"]
+    app(["App: MODEL_PATH"])
+
+    raw --> audit --> split --> bench & ft
+    ham -. "experiment only" .-> ft
+    ft --> ens --> cal --> app
+    ens --> melc
+    ddi --> melc

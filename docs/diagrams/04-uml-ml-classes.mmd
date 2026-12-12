@@ -1,0 +1,86 @@
+classDiagram
+    direction LR
+
+    class ModelLoader {
+        <<module singleton>>
+        -_model : nn.Module
+        -_class_mapping : dict~int,str~
+        -_model_info : dict
+        -_preprocessing : str
+        +load_image_model(model_path, class_mapping_path) bool
+        +get_image_model() nn.Module
+        +get_class_mapping() dict
+        +get_inference_transform() Transform
+        +get_confidence_policy() dict
+        +get_model_info() dict
+        -_load_research_candidate(path) bool
+        -_load_research_ensemble(path) bool
+        -_attach_policy(path) void
+    }
+
+    class AppModel {
+        <<interface>>
+        +backbone
+        +num_classes : int
+        +forward(x) (logits, embedding)
+    }
+
+    class ConvNeXtSkinClassifier {
+        <<legacy>>
+        +backbone : ConvNeXt-Tiny
+        +num_classes : int
+        +forward(x) (logits, embedding)
+    }
+
+    class ResearchClassifier {
+        +backbone : timm model
+        +head : Linear
+        +scale : float
+        +features(x) Tensor
+        +forward(x) logits
+    }
+
+    class AppModelAdapter {
+        +inner : ResearchClassifier
+        +forward(x) (logits, features)
+    }
+
+    class EnsembleAdapter {
+        +members : ModuleList~ResearchClassifier~
+        +forward(x) (log mean prob, features)
+    }
+
+    class FullImage {
+        +size : int
+        +call(img) Image
+    }
+
+    class ConfidencePolicy {
+        <<module>>
+        +load_policy(checkpoint, version) dict
+        +assess(confidence, policy, input_type) dict
+    }
+
+    class MelanomaSafetyRule {
+        <<module>>
+        +RULE_VERSION = "melanoma-check-v1"
+        +SCORE_THRESHOLD = 0.10
+        +TOP_RANKS = 3
+        +WARNING_SIGNS : list
+        +melanoma_safety_alert(scores) dict
+    }
+
+    class GradCAM {
+        <<module>>
+        +generate_gradcam(model, tensor, class_idx, device, image_path) dict
+    }
+
+    AppModel <|.. ConvNeXtSkinClassifier
+    AppModel <|.. AppModelAdapter
+    AppModel <|.. EnsembleAdapter
+    AppModelAdapter o-- "1" ResearchClassifier
+    EnsembleAdapter o-- "2..*" ResearchClassifier
+    ModelLoader --> AppModel : holds one
+    ModelLoader ..> ConfidencePolicy : attaches policy
+    ModelLoader ..> FullImage : research preprocessing
+    GradCAM ..> AppModel : hooks backbone.stages[-1]
