@@ -148,3 +148,50 @@ Settings were chosen on the Dermnet **validation** split. They were then checked
 On clinical photos, no score threshold catches many melanomas. That is why the warning-sign checklist is always shown and the alert text never says a spot is safe. The fine-tuned candidate gives similar numbers under the top-3 rule: 2/21 DDI melanomas, with 20/494 false alarms.
 
 Previously saved analyses only stored the top 3, so their alert is rebuilt from those scores. New analyses store the alert built from all class scores.
+
+## Bigger backbones, five-model ensemble and "likely / not sure" answers
+
+Two more fine-tuning runs were trained on the same split with the same recipe: ConvNeXt-Small (`convnext_small.in12k_ft_in1k`) and ConvNeXt-Base (`convnext_base.fb_in22k_ft_in1k`).
+
+| Model | Validation acc | Test acc | Test macro F1 |
+|---|---:|---:|---:|
+| Active legacy model (`head-refit`) | — | 51.2% | 0.331 |
+| ConvNeXt-Tiny, three seeds (mean) | 73.0% | 67.9% | 0.420 |
+| ConvNeXt-Small | 75.2% | 69.5% | 0.446 |
+| ConvNeXt-Base | 71.9% | 67.0% | 0.456 |
+| **Ensemble of all five** (`models/candidates/ensemble-v1/ensemble.json`) | **78.2%** | **74.2%** | **0.530** |
+
+For the ensemble, the right answer is in the top 3 for 86.5% of test photos, and it gets 2 of 5 Dermnet test melanomas right (single runs got 0–2).
+
+**Choosing the ensemble.** All 31 subsets were compared on validation. The best ones were within about 2 points of each other, which is inside the noise for 455 images, so all five members are used rather than the luckiest subset. The test set was scored once, after the choice.
+
+**Tested confidence level** (`scripts/calibrate_confidence.py`, threshold chosen on validation):
+
+| | Score threshold | Photos answered "likely" | Accuracy on those |
+|---|---:|---:|---:|
+| Validation | 42.4% | 70.3% | 90.3% |
+| **Test (scored once)** | 42.4% | **60.7%** | **90.8%** |
+
+All other photos are shown as "Not sure", with the model's guesses still listed.
+
+**Melanoma safety rule with the ensemble.** It flags 5/5 validation melanoma-class images, with 10/450 false alarms. On DDI it flags 3/21 melanomas (light / medium / dark skin: 1 / 0 / 2), 9/141 moles and 14/494 other conditions. The warning-sign checklist stays essential.
+
+**Speed (Apple MPS).** A prediction takes about 0.07 s and Grad-CAM about 1.4 s.
+
+### Reproducing on another machine
+
+Weights are not in git. Train the five members, then calibrate:
+
+```bash
+for s in 42 7 123; do venv/bin/python scripts/finetune_classifier.py --seed $s \
+  --output models/candidates/finetune-convnext-v1$([ $s = 42 ] || echo -seed$s); done
+venv/bin/python scripts/finetune_classifier.py --backbone convnext_small.in12k_ft_in1k --output models/candidates/finetune-convnext-small-v1
+venv/bin/python scripts/finetune_classifier.py --backbone convnext_base.fb_in22k_ft_in1k --output models/candidates/finetune-convnext-base-v1
+# write models/candidates/ensemble-v1/ensemble.json (format research-ensemble-v1, member paths), then:
+venv/bin/python scripts/calibrate_confidence.py --checkpoint models/candidates/ensemble-v1/ensemble.json
+# .env: MODEL_PATH=models/candidates/ensemble-v1/ensemble.json
+```
+
+Retrained weights produce a new hash, so `confidence.json` must be regenerated. A stale file is ignored and every result then shows as "Unconfirmed".
+
+**Known weak spots.** Eczema and atopic dermatitis are often confused with each other: they are largely the same condition but separate classes. The grab-bag classes ("Systemic Disease", "Exanthems and Drug Eruptions") are also weak, and so are clinical melanomas.
