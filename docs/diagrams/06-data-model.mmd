@@ -6,12 +6,32 @@ erDiagram
     ANALYSIS_RECORDS ||--|| RECOMMENDATION_RECORDS : has
     ANALYSIS_RECORDS ||--o| ANALYSIS_JOURNALS : "may have"
     ANALYSIS_RECORDS ||--o{ ENVIRONMENT_RECORDS : "may link"
+    ANALYSIS_RECORDS ||--o{ REPORT_SHARES : "shared via"
+    USERS ||--o{ REPORT_SHARES : "patient / clinician"
+    ANALYSIS_RECORDS ||--o{ CLINICIAN_REVIEWS : "reviewed in"
+    USERS ||--o{ CLINICIAN_REVIEWS : writes
 
     USERS {
         int id PK
         string name
         string email UK
         string hashed_password
+        string role "patient | clinician | admin"
+        string clinician_status "null | pending | approved | rejected"
+        datetime created_at
+    }
+    REPORT_SHARES {
+        int id PK
+        int analysis_id FK
+        int patient_id FK
+        int clinician_id FK
+        datetime created_at
+    }
+    CLINICIAN_REVIEWS {
+        int id PK
+        int analysis_id FK
+        int clinician_id FK
+        text note
         datetime created_at
     }
     UPLOADED_FILES {

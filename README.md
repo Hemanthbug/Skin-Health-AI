@@ -141,8 +141,26 @@ Training outputs saved to `models/`:
 | GET | `/api/environment/current` | JWT | Last env record |
 | GET | `/api/knowledge/diseases` | JWT | All 20 disease records |
 | GET | `/api/knowledge/disease/{name}` | JWT | Single disease record |
-| GET | `/api/files/gradcam/{file}` | JWT | Serve Grad-CAM image |
-| GET | `/api/files/shap/{file}` | JWT | Serve SHAP chart |
+| GET | `/api/files/{gradcam\|frames\|uploads}/{file}?exp=…&sig=…` | Signed link | Serve a photo or heatmap. Links come from result responses and expire after 1 hour |
+| POST | `/api/account/clinician-request` | JWT | Ask an admin for clinician access |
+| GET/POST | `/api/history/{id}/sharing` | JWT (owner) | See or add clinicians who can view an analysis |
+| DELETE | `/api/history/{id}/sharing/{clinician_id}` | JWT (owner) | Remove a clinician's access |
+| GET | `/api/clinician/cases` | Clinician | Analyses shared with me |
+| GET | `/api/clinician/cases/{id}` | Clinician | Full shared result |
+| GET/POST | `/api/clinician/cases/{id}/reviews` | Clinician | Read or add review notes |
+| GET | `/api/admin/users` | Admin | List accounts (`?pending_only=true`) |
+| POST | `/api/admin/users/{id}/clinician-decision` | Admin | Approve or reject a clinician |
+| PUT | `/api/admin/users/{id}/role` | Admin | Change a role |
+
+### Roles
+
+There are three roles: **Patient** (every new account), **Clinician** (approved by an admin) and **Admin**. All three use the same login page. Create the first admin from the command line, after signing up in the app:
+
+```bash
+venv/bin/python scripts/set_user_role.py you@example.com admin
+```
+
+After that, admins approve clinicians on the Admin page. Details: [docs/ARCHITECTURE.md §6b](docs/ARCHITECTURE.md#6b-roles-and-access-three-logins-one-account-system).
 
 ---
 

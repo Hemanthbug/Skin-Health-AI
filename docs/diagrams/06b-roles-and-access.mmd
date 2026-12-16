@@ -1,0 +1,12 @@
+flowchart LR
+    signup(["Sign up"]) --> patient["Patient<br/>(every new account)"]
+    signup -. "ticks 'request clinician access'" .-> pending["Patient<br/>clinician_status = pending"]
+    pending -- "admin approves" --> clinician["Clinician"]
+    pending -- "admin rejects" --> patient
+    script(["scripts/set_user_role.py<br/>(first admin only)"]) --> admin["Admin"]
+
+    patient -- "shares one analysis" --> share[("report_shares")]
+    share -- "grants read access" --> clinician
+    clinician -- "writes note" --> review[("clinician_reviews")]
+    review -- "visible to" --> patient
+    admin -- "changes roles" --> patient & clinician

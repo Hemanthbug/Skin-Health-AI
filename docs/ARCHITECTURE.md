@@ -13,7 +13,8 @@ Who uses the system, and what it talks to.
 ```mermaid
 flowchart LR
     patient(["👤 Patient / member of public"])
-    clinician(["🩺 Clinician"])
+    clinician(["🩺 Clinician<br/>(admin-approved)"])
+    admin(["🛡️ Admin"])
     dev(["🛠️ Developer / ML engineer"])
 
     subgraph SHA["Skin Health AI"]
@@ -26,7 +27,8 @@ flowchart LR
     aad[("AAD guidance pages<br/>(links only)")]
 
     patient -- "upload photo, read result,<br/>save report" --> web
-    clinician -- "reads saved report" --> web
+    clinician -- "reviews shared results,<br/>writes notes" --> web
+    admin -- "approves clinicians,<br/>manages roles" --> web
     web -- "REST /api (JWT)" --> api
     api -- "optional local conditions" --> ow
     web -- "label images (reference only)" --> dm
@@ -73,6 +75,7 @@ flowchart TB
     subgraph API["① HTTP layer (routers)"]
         direction LR
         authR["auth/routes<br/>/api/auth"]
+        careR["care_team/routes<br/>/api/account · /api/clinician<br/>/api/admin · sharing"]
         predR["prediction/routes<br/>/api/predict · /api/history"]
         envR["environment/routes<br/>/api/environment"]
         kbR["recommendation/routes<br/>/api/knowledge"]
@@ -81,7 +84,7 @@ flowchart TB
 
     subgraph SVC["② Services"]
         direction LR
-        authS["auth/service + security<br/>bcrypt · JWT"]
+        authS["auth/service + security<br/>bcrypt · JWT · require_roles"]
         predS["prediction/service<br/>image pipeline"]
         vidS["video/service + processor<br/>frames → aggregate"]
         envS["environment/service<br/>OpenWeatherMap client"]
@@ -314,12 +317,32 @@ erDiagram
     ANALYSIS_RECORDS ||--|| RECOMMENDATION_RECORDS : has
     ANALYSIS_RECORDS ||--o| ANALYSIS_JOURNALS : "may have"
     ANALYSIS_RECORDS ||--o{ ENVIRONMENT_RECORDS : "may link"
+    ANALYSIS_RECORDS ||--o{ REPORT_SHARES : "shared via"
+    USERS ||--o{ REPORT_SHARES : "patient / clinician"
+    ANALYSIS_RECORDS ||--o{ CLINICIAN_REVIEWS : "reviewed in"
+    USERS ||--o{ CLINICIAN_REVIEWS : writes
 
     USERS {
         int id PK
         string name
         string email UK
         string hashed_password
+        string role "patient | clinician | admin"
+        string clinician_status "null | pending | approved | rejected"
+        datetime created_at
+    }
+    REPORT_SHARES {
+        int id PK
+        int analysis_id FK
+        int patient_id FK
+        int clinician_id FK
+        datetime created_at
+    }
+    CLINICIAN_REVIEWS {
+        int id PK
+        int analysis_id FK
+        int clinician_id FK
+        text note
         datetime created_at
     }
     UPLOADED_FILES {
@@ -376,6 +399,40 @@ erDiagram
 ```
 
 `recommendation_json.analysis_metadata` keeps the model version, certainty and safety alert exactly as shown at analysis time, so the history page replays what the user saw.
+
+---
+
+## 6b. Roles and access (three logins, one account system)
+
+Every account signs in through the same login page. The **role** on the account decides what it can do. The backend checks the role from the database on every request (`require_roles`), so a change made by an admin takes effect immediately.
+
+```mermaid
+flowchart LR
+    signup(["Sign up"]) --> patient["Patient<br/>(every new account)"]
+    signup -. "ticks 'request clinician access'" .-> pending["Patient<br/>clinician_status = pending"]
+    pending -- "admin approves" --> clinician["Clinician"]
+    pending -- "admin rejects" --> patient
+    script(["scripts/set_user_role.py<br/>(first admin only)"]) --> admin["Admin"]
+
+    patient -- "shares one analysis" --> share[("report_shares")]
+    share -- "grants read access" --> clinician
+    clinician -- "writes note" --> review[("clinician_reviews")]
+    review -- "visible to" --> patient
+    admin -- "changes roles" --> patient & clinician
+```
+
+| | Patient | Clinician | Admin |
+|---|---|---|---|
+| Analyse own photos and videos, history, reports | ✅ | ✅ | ✅ |
+| Share own analysis with an approved clinician, and remove access | ✅ | ✅ | ✅ |
+| Read analyses shared with them, and add notes | ❌ | ✅ (only those shared with them) | ❌ |
+| Approve clinicians, change roles | ❌ | ❌ | ✅ (not their own role) |
+| Read other people's photos or results | ❌ | Only when shared | ❌ |
+
+**Rules**
+- Nobody can choose clinician or admin at sign-up. The first admin is set from the command line on the server.
+- An admin manages accounts but can't open patients' results. This keeps the account manager separate from the medical data.
+- A clinician who is demoted, or whose access a patient removes, loses access straight away. Notes already written stay in the patient's record.
 
 ---
 
@@ -523,10 +580,12 @@ flowchart LR
 | Melanoma rule independent of the top prediction, plus a user checklist | The model misses most clinical melanomas, so the checklist catches what the model can't see |
 | Risk always "uncertain"; no automatic prescription | The model has not passed clinical validation |
 | Metadata snapshot per analysis | History shows exactly what the user saw, even after a model change |
+| Photos and heatmaps only through signed links that expire after 1 hour | `<img>` tags can't send the login token, so the API signs each link after checking who may see the analysis. There are no public file folders |
 | Grad-CAM explains the result, but isn't presented as a lesion outline | It is a coarse 7×7 class-activation map, not segmentation |
 
 ## 12. Known gaps (before public launch)
 
+- Roles exist, but clinician approval is a manual admin step. There is no licence-verification service yet.
 - SQLite and local file storage. Move to PostgreSQL and object storage with a retention policy.
 - Single process that holds the model. A production deployment needs a worker or GPU service, rate limiting and HTTPS.
 - No clinician has reviewed the guidance text yet. Regulatory (FDA) and licensing review are still needed.

@@ -4,6 +4,7 @@ flowchart TB
     subgraph API["① HTTP layer (routers)"]
         direction LR
         authR["auth/routes<br/>/api/auth"]
+        careR["care_team/routes<br/>/api/account · /api/clinician<br/>/api/admin · sharing"]
         predR["prediction/routes<br/>/api/predict · /api/history"]
         envR["environment/routes<br/>/api/environment"]
         kbR["recommendation/routes<br/>/api/knowledge"]
@@ -12,7 +13,7 @@ flowchart TB
 
     subgraph SVC["② Services"]
         direction LR
-        authS["auth/service + security<br/>bcrypt · JWT"]
+        authS["auth/service + security<br/>bcrypt · JWT · require_roles"]
         predS["prediction/service<br/>image pipeline"]
         vidS["video/service + processor<br/>frames → aggregate"]
         envS["environment/service<br/>OpenWeatherMap client"]

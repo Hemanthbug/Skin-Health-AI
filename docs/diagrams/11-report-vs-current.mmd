@@ -1,0 +1,17 @@
+flowchart LR
+    subgraph Before["Report design"]
+        direction TB
+        a1["Photo"] --> f["Fusion model<br/>(image + UV, temp,<br/>humidity, AQI)"]
+        a2["Weather API"] --> f
+        f --> p1["Class + confidence<br/>(reject if < 0.60)"]
+        p1 --> r1["Care advice<br/>+ SHAP + LLM text"]
+    end
+    subgraph After["Current system"]
+        direction TB
+        b1["Photo / video"] --> e["5-model ConvNeXt<br/>ensemble (image only)"]
+        e --> c["Confidence policy<br/>(tested threshold)"]
+        e --> m["Melanoma safety rule<br/>+ checklist"]
+        e --> g["Grad-CAM"]
+        b2["Weather API"] --> adv["Care advice only"]
+        c & m & g & adv --> r2["Result page<br/>+ saved snapshot"]
+    end

@@ -1,6 +1,7 @@
 flowchart LR
     patient(["👤 Patient / member of public"])
-    clinician(["🩺 Clinician"])
+    clinician(["🩺 Clinician<br/>(admin-approved)"])
+    admin(["🛡️ Admin"])
     dev(["🛠️ Developer / ML engineer"])
 
     subgraph SHA["Skin Health AI"]
@@ -13,7 +14,8 @@ flowchart LR
     aad[("AAD guidance pages<br/>(links only)")]
 
     patient -- "upload photo, read result,<br/>save report" --> web
-    clinician -- "reads saved report" --> web
+    clinician -- "reviews shared results,<br/>writes notes" --> web
+    admin -- "approves clinicians,<br/>manages roles" --> web
     web -- "REST /api (JWT)" --> api
     api -- "optional local conditions" --> ow
     web -- "label images (reference only)" --> dm
