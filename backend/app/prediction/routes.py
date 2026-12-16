@@ -19,6 +19,7 @@ from app.prediction.service import run_image_prediction
 from app.video.service import run_video_prediction
 from app.users.models import User
 from app.utils.exceptions import NotFoundException
+from app.utils.signed_files import sign_response
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -40,7 +41,7 @@ async def predict_image_endpoint(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ImagePredictionResponse:
-    return await run_image_prediction(file, current_user.id, db)
+    return sign_response(await run_image_prediction(file, current_user.id, db))
 
 
 @router.post(
@@ -63,7 +64,7 @@ async def predict_video_endpoint(
     - Generates Grad-CAM for top-3 highest-confidence frames
     - Returns video-level result with frame heatmaps
     """
-    return await run_video_prediction(file, current_user.id, db)
+    return sign_response(await run_video_prediction(file, current_user.id, db))
 
 
 # ── GET /api/history ──────────────────────────────────────────────────────────
@@ -128,7 +129,17 @@ async def get_analysis(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ImagePredictionResponse:
-    # Load analysis + prediction + recommendation in one query
+    return sign_response(await load_analysis_detail(analysis_id, db, owner_id=current_user.id))
+
+
+async def load_analysis_detail(
+    analysis_id: int, db: AsyncSession, owner_id: int | None = None,
+) -> ImagePredictionResponse:
+    """Build the full stored result for one analysis.
+
+    With `owner_id`, only that user's analysis is returned. Callers that pass
+    None (the clinician view) must check access themselves first.
+    """
     from sqlalchemy.orm import selectinload
 
     q = (
@@ -138,11 +149,10 @@ async def get_analysis(
             selectinload(AnalysisRecord.recommendation),
             selectinload(AnalysisRecord.uploaded_file),
         )
-        .where(
-            AnalysisRecord.id == analysis_id,
-            AnalysisRecord.user_id == current_user.id,
-        )
+        .where(AnalysisRecord.id == analysis_id)
     )
+    if owner_id is not None:
+        q = q.where(AnalysisRecord.user_id == owner_id)
     result  = await db.execute(q)
     analysis = result.scalar_one_or_none()
 

@@ -7,7 +7,7 @@ import { Activity } from 'lucide-react'
 export default function Signup() {
   const { signIn }  = useAuth()
   const navigate    = useNavigate()
-  const [form, setForm]       = useState({ name: '', email: '', password: '' })
+  const [form, setForm]       = useState({ name: '', email: '', password: '', request_clinician: false })
   const [error, setError]     = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -45,7 +45,7 @@ export default function Signup() {
           <form onSubmit={handle} className="space-y-4">
             <div>
               <label className="label">Full name</label>
-              <input className="input" placeholder="Dr. Jane Smith"
+              <input className="input" placeholder="Jane Smith"
                 value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} required />
             </div>
             <div>
@@ -58,6 +58,12 @@ export default function Signup() {
               <input className="input" type="password" placeholder="Min. 8 characters"
                 value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} required />
             </div>
+            <label className="flex items-start gap-2 text-sm text-slate-700">
+              <input type="checkbox" className="mt-1" checked={form.request_clinician}
+                onChange={e => setForm(p => ({ ...p, request_clinician: e.target.checked }))} />
+              <span>I'm a healthcare professional. Request clinician access.
+                <span className="block text-xs text-muted">You start as a patient. An admin checks your details and then turns on clinician access.</span></span>
+            </label>
             <button type="submit" disabled={loading} className="btn-primary w-full py-2.5 text-base">
               {loading ? <span className="spinner mx-auto" /> : 'Create account'}
             </button>

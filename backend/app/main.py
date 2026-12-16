@@ -2,12 +2,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 from app.auth.routes import router as auth_router
+from app.care_team.routes import account_router, admin_router, clinician_router, sharing_router
 from app.environment.routes import router as environment_router
 from app.explainability.routes import explain_router, router as files_router
 from app.prediction.routes import history_router, router as prediction_router
@@ -34,6 +34,7 @@ async def lifespan(app: FastAPI):
         AnalysisRecord, PredictionResult, RecommendationRecord, UploadedFile,
     )
     from app.environment.models import EnvironmentRecord  # noqa: F401
+    from app.care_team.models import ClinicianReview, ReportShare  # noqa: F401
 
     await init_db()
     logger.info("Database tables initialised")
@@ -92,6 +93,10 @@ register_exception_handlers(app)
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(auth_router)
+app.include_router(account_router)
+app.include_router(sharing_router)
+app.include_router(clinician_router)
+app.include_router(admin_router)
 app.include_router(knowledge_router)
 app.include_router(prediction_router)
 app.include_router(history_router)
@@ -111,8 +116,8 @@ for folder in ["outputs/gradcam", "outputs/shap", "outputs/frames", "outputs/rep
                "uploads/images", "uploads/videos"]:
     os.makedirs(folder, exist_ok=True)
 
-app.mount("/outputs", StaticFiles(directory="outputs"), name="outputs")
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+# No public /outputs or /uploads mounts: photos and heatmaps are served only
+# through signed, expiring links (GET /api/files/..., app/utils/signed_files.py).
 
 
 # ── Health check ──────────────────────────────────────────────────────────────

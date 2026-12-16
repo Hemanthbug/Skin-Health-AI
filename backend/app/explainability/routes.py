@@ -1,10 +1,8 @@
 """
 Explainability file-serving routes.
 
-GET /api/files/gradcam/{filename}   — serve a Grad-CAM overlay image
-GET /api/files/shap/{filename}      — serve a SHAP plot image  (Phase 7)
-GET /api/files/uploads/{filename}   — serve an uploaded image
-GET /api/files/frames/{filename}    — serve a video frame      (Phase 9)
+GET /api/files/{gradcam|frames|shap|uploads}/{filename}?exp=…&sig=…
+    — serve a file through a signed, expiring link (no other public access)
 
 Also exposes a POST /api/explain/gradcam endpoint for on-demand
 Grad-CAM generation against a specific analysis_id (useful for
@@ -23,6 +21,7 @@ from app.auth.service import get_current_user
 from app.config import get_settings
 from app.database import get_db
 from app.users.models import User
+from app.utils import signed_files
 
 router = APIRouter(prefix="/api/files", tags=["File Serving"])
 explain_router = APIRouter(prefix="/api/explain", tags=["Explainability"])
@@ -30,58 +29,30 @@ explain_router = APIRouter(prefix="/api/explain", tags=["Explainability"])
 settings = get_settings()
 
 
-# ── Generic file helper ───────────────────────────────────────────────────────
+# ── Signed file serving ───────────────────────────────────────────────────────
+# Files are reachable only through signed, expiring links that API responses
+# hand out after their own access checks (see app/utils/signed_files.py).
 
-def _serve(file_path: Path, media_type: str = "image/jpeg") -> FileResponse:
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail=f"File not found: {file_path.name}")
-    return FileResponse(str(file_path), media_type=media_type)
-
-
-# ── Grad-CAM output ───────────────────────────────────────────────────────────
-
-@router.get("/gradcam/{filename}", summary="Serve a Grad-CAM overlay or heatmap image")
-async def serve_gradcam(
-    filename: str,
-    _: User = Depends(get_current_user),
-):
-    return _serve(Path(settings.output_dir) / "gradcam" / filename)
+_FOLDERS = {
+    "gradcam": ("output_dir", "gradcam", "image/jpeg"),
+    "frames":  ("output_dir", "frames",  "image/jpeg"),
+    "shap":    ("output_dir", "shap",    "image/png"),
+    "uploads": ("upload_dir", "images",  "image/jpeg"),
+}
 
 
-# ── SHAP plot ─────────────────────────────────────────────────────────────────
-
-@router.get("/shap/{filename}", summary="Serve a SHAP explanation plot")
-async def serve_shap(
-    filename: str,
-    _: User = Depends(get_current_user),
-):
-    return _serve(Path(settings.output_dir) / "shap" / filename, media_type="image/png")
-
-
-# ── Uploaded file ─────────────────────────────────────────────────────────────
-
-@router.get("/uploads/{filename}", summary="Serve an uploaded skin image")
-async def serve_upload(
-    filename: str,
-    _: User = Depends(get_current_user),
-):
-    # Check both image and video upload dirs
-    for subdir in ("images", "videos"):
-        p = Path(settings.upload_dir) / subdir / filename
-        if p.exists():
-            mt = "video/mp4" if subdir == "videos" else "image/jpeg"
-            return FileResponse(str(p), media_type=mt)
-    raise HTTPException(status_code=404, detail=f"Uploaded file not found: {filename}")
-
-
-# ── Video frames ──────────────────────────────────────────────────────────────
-
-@router.get("/frames/{filename}", summary="Serve an extracted video frame")
-async def serve_frame(
-    filename: str,
-    _: User = Depends(get_current_user),
-):
-    return _serve(Path(settings.output_dir) / "frames" / filename)
+@router.get("/{kind}/{filename}", summary="Serve a photo or heatmap through a signed link")
+async def serve_signed_file(kind: str, filename: str, exp: int = 0, sig: str = ""):
+    if kind not in _FOLDERS or not signed_files.verify(kind, filename, exp, sig):
+        # One answer for bad, expired and missing links.
+        raise HTTPException(status_code=404, detail="File not found or link expired")
+    base_attr, folder, media_type = _FOLDERS[kind]
+    path = Path(getattr(settings, base_attr)) / folder / filename
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="File not found or link expired")
+    if path.suffix.lower() == ".png":
+        media_type = "image/png"
+    return FileResponse(str(path), media_type=media_type, headers={"Cache-Control": "private, max-age=3600"})
 
 
 # ── On-demand Grad-CAM for an existing analysis ───────────────────────────────
@@ -163,7 +134,7 @@ async def regenerate_gradcam(
             analysis.recommendation.recommendation_json = saved
         await db.flush()
 
-    return {
+    return signed_files.sign_urls({
         "analysis_id":      analysis_id,
         "success":          gc_result["success"],
         "gradcam_image_url": gc_result.get("overlay_url"),
@@ -171,4 +142,4 @@ async def regenerate_gradcam(
         "model_input_url": gc_result.get("model_input_url"),
         "gradcam_version": gc_result.get("version"),
         "error":            gc_result.get("error"),
-    }
+    })

@@ -63,3 +63,17 @@ export default client
 
 export const regenerateGradcam = (id) => client.post(`/explain/gradcam/${id}`)
 export const saveJournal = (id, data) => client.put(`/history/${id}/journal`, data)
+
+// ── Roles: sharing, clinician review, admin ───────────────────────────────────
+export const requestClinicianAccess = ()                 => client.post('/account/clinician-request')
+export const getAvailableClinicians = ()                 => client.get('/history/clinicians/available')
+export const getSharing             = (id)               => client.get(`/history/${id}/sharing`)
+export const shareWithClinician     = (id, clinicianId)  => client.post(`/history/${id}/sharing`, { clinician_id: clinicianId })
+export const stopSharing            = (id, clinicianId)  => client.delete(`/history/${id}/sharing/${clinicianId}`)
+export const getCases               = ()                 => client.get('/clinician/cases')
+export const getCase                = (id)               => client.get(`/clinician/cases/${id}`)
+export const getCaseReviews         = (id)               => client.get(`/clinician/cases/${id}/reviews`)
+export const addCaseReview          = (id, note)         => client.post(`/clinician/cases/${id}/reviews`, { note })
+export const getUsers               = (pendingOnly)      => client.get(`/admin/users${pendingOnly ? '?pending_only=true' : ''}`)
+export const decideClinician        = (id, approve)      => client.post(`/admin/users/${id}/clinician-decision`, { approve })
+export const setUserRole            = (id, role)         => client.put(`/admin/users/${id}/role`, { role })

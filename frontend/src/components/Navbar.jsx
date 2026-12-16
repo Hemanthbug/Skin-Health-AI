@@ -1,17 +1,23 @@
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { Activity, Upload, Clock, User, LogOut, Menu, X } from 'lucide-react'
+import { Activity, Upload, Clock, User, LogOut, Menu, X, Stethoscope, Shield } from 'lucide-react'
+import RoleBadge from './RoleBadge'
 import { useState } from 'react'
 
-const navLinks = [
+const baseLinks = [
   { to: '/dashboard', label: 'Dashboard', icon: Activity },
   { to: '/upload',    label: 'Analyse',   icon: Upload },
   { to: '/history',   label: 'History',   icon: Clock },
   { to: '/profile',   label: 'Profile',   icon: User },
 ]
+const roleLinks = {
+  clinician: [{ to: '/clinician', label: 'Shared cases', icon: Stethoscope }],
+  admin:     [{ to: '/admin',     label: 'Admin',        icon: Shield }],
+}
 
 export default function Navbar() {
   const { user, signOut } = useAuth()
+  const navLinks = [...baseLinks.slice(0, 3), ...(roleLinks[user?.role] || []), baseLinks[3]]
   const navigate = useNavigate()
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -48,6 +54,7 @@ export default function Navbar() {
           <div className="hidden md:flex items-center gap-3">
             <div className="text-sm text-muted">
               <span className="font-medium text-slate-800">{user?.name}</span>
+              <RoleBadge role={user?.role} className="ml-2" />
             </div>
             <button onClick={handleSignOut}
               className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-danger transition-colors px-2 py-1 rounded-lg hover:bg-red-50">

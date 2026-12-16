@@ -31,6 +31,8 @@ async def signup(payload: UserCreate, db: AsyncSession) -> TokenResponse:
         name=payload.name,
         email=payload.email.lower(),
         hashed_password=hash_password(payload.password),
+        role="patient",
+        clinician_status="pending" if payload.request_clinician else None,
     )
     db.add(user)
     await db.flush()  # get the generated id before commit
@@ -74,3 +76,22 @@ async def get_current_user(
     if not user:
         raise AuthException("User account not found.")
     return user
+
+
+# ── Role checks ───────────────────────────────────────────────────────────────
+
+def require_roles(*roles: str):
+    """Dependency that allows only users whose current database role is in `roles`.
+
+    The role is read from the database on every request, not from the token, so
+    a role change by an admin takes effect immediately.
+    """
+    async def checker(current_user: User = Depends(get_current_user)) -> User:
+        if current_user.role not in roles:
+            raise AppException(
+                "You do not have permission to do this.",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        return current_user
+
+    return checker

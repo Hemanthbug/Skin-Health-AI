@@ -8,6 +8,8 @@ import Upload    from './pages/Upload'
 import Result    from './pages/Result'
 import History   from './pages/History'
 import Profile   from './pages/Profile'
+import ClinicianCases from './pages/ClinicianCases'
+import Admin     from './pages/Admin'
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth()
@@ -20,6 +22,17 @@ function ProtectedRoute({ children }) {
     </div>
   )
   return user ? children : <Navigate to="/login" replace />
+}
+
+// Page-level role check for the menu and routing. The backend enforces every
+// role rule itself; this only keeps people off pages they can't use.
+function RoleRoute({ roles, children }) {
+  const { user } = useAuth()
+  return (
+    <ProtectedRoute>
+      {roles.includes(user?.role) ? children : <Navigate to="/dashboard" replace />}
+    </ProtectedRoute>
+  )
 }
 
 function PublicRoute({ children }) {
@@ -41,6 +54,9 @@ export default function App() {
           <Route path="/result/:id" element={<ProtectedRoute><Result /></ProtectedRoute>} />
           <Route path="/history"   element={<ProtectedRoute><History /></ProtectedRoute>} />
           <Route path="/profile"   element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+          <Route path="/clinician" element={<RoleRoute roles={['clinician']}><ClinicianCases /></RoleRoute>} />
+          <Route path="/clinician/cases/:id" element={<RoleRoute roles={['clinician']}><Result clinician /></RoleRoute>} />
+          <Route path="/admin"     element={<RoleRoute roles={['admin']}><Admin /></RoleRoute>} />
           <Route path="*"          element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

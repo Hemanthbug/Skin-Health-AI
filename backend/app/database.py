@@ -52,3 +52,21 @@ async def init_db() -> None:
     """Create all tables that don't yet exist. Safe to call on every startup."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_add_missing_user_columns)
+
+
+# create_all never alters existing tables, so databases created before roles
+# existed get the new columns here. Existing accounts become patients.
+_USER_COLUMNS = {
+    "role": "VARCHAR(20) NOT NULL DEFAULT 'patient'",
+    "clinician_status": "VARCHAR(20)",
+}
+
+
+def _add_missing_user_columns(sync_conn) -> None:
+    from sqlalchemy import inspect, text
+
+    existing = {c["name"] for c in inspect(sync_conn).get_columns("users")}
+    for name, ddl in _USER_COLUMNS.items():
+        if name not in existing:
+            sync_conn.execute(text(f"ALTER TABLE users ADD COLUMN {name} {ddl}"))

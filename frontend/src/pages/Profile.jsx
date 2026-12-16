@@ -1,11 +1,25 @@
+import { useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
+import { requestClinicianAccess } from '../api/client'
+import RoleBadge from '../components/RoleBadge'
 import Navbar from '../components/Navbar'
 import { useNavigate } from 'react-router-dom'
-import { User, Mail, Calendar, LogOut, ShieldCheck } from 'lucide-react'
+import { User, Mail, Calendar, LogOut, ShieldCheck, Stethoscope } from 'lucide-react'
 
 export default function Profile() {
-  const { user, signOut } = useAuth()
+  const { user, signOut, signIn } = useAuth()
   const navigate = useNavigate()
+  const [requestError, setRequestError] = useState('')
+  const [requesting, setRequesting] = useState(false)
+
+  async function askForClinicianAccess() {
+    setRequesting(true); setRequestError('')
+    try {
+      const { data } = await requestClinicianAccess()
+      signIn(localStorage.getItem('token'), data)
+    } catch { setRequestError('Could not send the request. Please try again.') }
+    finally { setRequesting(false) }
+  }
 
   const handleSignOut = () => { signOut(); navigate('/') }
 
@@ -22,7 +36,7 @@ export default function Profile() {
               <User className="w-7 h-7 text-primary" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-slate-800">{user?.name}</h2>
+              <h2 className="text-lg font-semibold text-slate-800">{user?.name} <RoleBadge role={user?.role} className="ml-1 align-middle" /></h2>
               <p className="text-sm text-muted">{user?.email}</p>
             </div>
           </div>
@@ -48,6 +62,24 @@ export default function Profile() {
             </div>
           </div>
         </div>
+
+        {/* Clinician access */}
+        {user?.role === 'patient' && <div className="card mb-6">
+          <div className="flex items-start gap-3">
+            <Stethoscope className="w-5 h-5 text-emerald-700 flex-shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <h3 className="text-sm font-semibold text-slate-800 mb-1">Clinician access</h3>
+              {user.clinician_status === 'pending'
+                ? <p className="text-sm text-muted">Your request is waiting for an admin to approve it.</p>
+                : <>
+                  <p className="text-sm text-muted mb-3">Healthcare professionals can ask an admin for clinician access, to review analyses that patients share with them.
+                    {user.clinician_status === 'rejected' && ' Your previous request was not approved.'}</p>
+                  <button onClick={askForClinicianAccess} disabled={requesting} className="btn-outline text-sm disabled:opacity-50">Request clinician access</button>
+                </>}
+              {requestError && <p role="alert" className="text-sm text-red-700 mt-2">{requestError}</p>}
+            </div>
+          </div>
+        </div>}
 
         {/* Disclaimer */}
         <div className="card mb-6 border-amber-200">
