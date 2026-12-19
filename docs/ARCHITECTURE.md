@@ -2,7 +2,7 @@
 
 This document describes the system as it is in the code on `audit/model-errors` (December 2026). The diagrams use [Mermaid](https://mermaid.js.org/), which GitHub renders automatically. Ready-made PNG and SVG copies of every diagram, for slides or reports, are in [`docs/diagrams/`](diagrams/). The `.mmd` files there are the sources; after editing a diagram here, re-export it with `npx @mermaid-js/mermaid-cli -i docs/diagrams/<name>.mmd -o docs/diagrams/<name>.png -t neutral -b white -s 2`.
 
-**In one sentence:** a React web app sends a skin photo (or video) to a FastAPI backend. The backend runs a five-model ConvNeXt ensemble, applies two safety policies (a tested confidence level and a melanoma safety rule), explains the result with Grad-CAM, stores everything in a database and returns it to the browser.
+**In one sentence:** a React web app sends a skin photo (or video) to a FastAPI backend. The backend runs a two-model ensemble (ConvNeXt-Tiny + DINOv2-Base, trained on Dermnet and Fitzpatrick17k), applies two safety policies (a tested confidence level and a melanoma safety rule), explains the result with Grad-CAM, stores everything in a database and returns it to the browser.
 
 ---
 
@@ -51,7 +51,7 @@ flowchart TB
         gpu["PyTorch on MPS (GPU)"]
         db[("SQLite<br/>skin_health_ai.db")]
         fs[("File storage<br/>uploads/ · outputs/gradcam · outputs/shap · frames")]
-        models[("models/candidates/<br/>ensemble-v1/ensemble.json<br/>+ 5 × best.pt + confidence.json")]
+        models[("models/candidates/<br/>ensemble-fitz-v1/ensemble.json<br/>+ ConvNeXt + DINOv2 best.pt<br/>+ confidence.json")]
         env[".env<br/>MODEL_PATH, DATABASE_URL,<br/>JWT secret, API keys"]
     end
     spa <--> vite <--> uv
@@ -221,11 +221,13 @@ classDiagram
 
 | `MODEL_PATH` points to | Loaded as | Preprocessing |
 |---|---|---|
-| `ensemble.json` (`research-ensemble-v1`) | `EnsembleAdapter` (current default, 5 members) | full image, padded to 224 |
+| `ensemble.json` (`research-ensemble-v1`) | `EnsembleAdapter` (current default: ConvNeXt-Tiny + DINOv2-Base; members may mix backbones) | full image, padded to 224 |
 | `best.pt` (`research-classifier-v1/v2`) | `AppModelAdapter` | full image, padded to 224 |
 | legacy `.pth` + `class_mapping.json` | `ConvNeXtSkinClassifier` | resize 256, center-crop 224 |
 
 `confidence.json` beside the checkpoint is used only if its hash matches the weights.
+
+Grad-CAM hooks `backbone.stages[-1]` on ConvNeXt (7×7 map). A DINOv2 backbone has no stages, so Grad-CAM uses the last block's first LayerNorm and reshapes its patch tokens (16×16 map). An ensemble uses its first member.
 
 ---
 
@@ -543,20 +545,23 @@ Routes: `/`, `/login`, `/signup`, and the login-protected `/dashboard`, `/upload
 ```mermaid
 flowchart LR
     subgraph Data
-        raw[("Dermnet-derived<br/>data/raw_images<br/>(training only)")]
+        raw[("Dermnet-derived<br/>data/raw_images")]
+        fitz[("Fitzpatrick17k<br/>skin types I–VI<br/>(research use, local only)")]
         ham[("HAM10000<br/>dermoscopy")]
         ddi[("DDI<br/>clinical, skin tones I–VI<br/>(evaluation only)")]
     end
     audit["audit_model_errors.py<br/>prepare_review_dataset.py<br/>pixel-hash dedup"]
     split["split.json<br/>train 1817 · val 455 · test 682"]
-    bench["benchmark_classifiers.py<br/>frozen linear probes"]
-    ft["finetune_classifier.py<br/>ConvNeXt Tiny×3, Small, Base"]
-    ens["ensemble.json<br/>(5 members)"]
-    cal["calibrate_confidence.py<br/>threshold on val, test once"]
+    prep["prepare_fitzpatrick.py<br/>label map · dHash dedup<br/>train 7579 · val 1622 · test 1590"]
+    bench["compare_backbones.py<br/>frozen linear probes,<br/>cross-source test"]
+    ft["finetune_classifier.py --fitz<br/>ConvNeXt-Tiny · DINOv2-Base"]
+    ens["ensemble-fitz-v1<br/>(2 members)"]
+    cal["calibrate_confidence.py --fitz<br/>threshold on val, test once"]
     melc["eval_melanoma_ddi.py<br/>skin-tone melanoma check"]
     app(["App: MODEL_PATH"])
 
     raw --> audit --> split --> bench & ft
+    fitz --> prep --> bench & ft
     ham -. "experiment only" .-> ft
     ft --> ens --> cal --> app
     ens --> melc
@@ -575,7 +580,8 @@ flowchart LR
 | Decision | Why |
 |---|---|
 | One `MODEL_PATH` switch for legacy, single and ensemble models | Swap models without code changes, and roll back instantly |
-| Five-model ensemble as default | 74.2% test accuracy vs 51.2% for the old model, and 90.8% accuracy on the 61% of photos answered "likely" |
+| ConvNeXt + DINOv2 ensemble trained with Fitzpatrick17k as default | Same Dermnet accuracy as the old five-model ensemble (73.5% vs 74.2%), but 72.4% vs 22.3% on Fitzpatrick17k photos, and 18 of 21 DDI melanomas flagged instead of 3. About 90% accurate on the two-thirds of photos answered "likely" |
+| DINOv2 instead of ConvNeXt V2 | ConvNeXt V2 scored slightly higher, but its weights are non-commercial only. DINOv2 is Apache-2.0 and held up best on photos from a source it never saw |
 | "Likely / Not sure" from a tested threshold | Shows confident answers only when they were right about 90% of the time in testing |
 | Melanoma rule independent of the top prediction, plus a user checklist | The model misses most clinical melanomas, so the checklist catches what the model can't see |
 | Risk always "uncertain"; no automatic prescription | The model has not passed clinical validation |
@@ -589,4 +595,4 @@ flowchart LR
 - SQLite and local file storage. Move to PostgreSQL and object storage with a retention policy.
 - Single process that holds the model. A production deployment needs a worker or GPU service, rate limiting and HTTPS.
 - No clinician has reviewed the guidance text yet. Regulatory (FDA) and licensing review are still needed.
-- The training data is small (about 1.8k images). More data (SCIN, Fitzpatrick17k) is the main path to higher accuracy.
+- Training data: about 9.4k images (Dermnet + Fitzpatrick17k). The Fitzpatrick17k label mapping needs clinician review, and there is no test set from a source the model never trained on (SCIN would provide one).

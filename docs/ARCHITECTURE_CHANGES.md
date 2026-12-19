@@ -40,7 +40,7 @@ So the main architectural change is **honesty and safety**. The current architec
 
 **1. Tested confidence ("Likely match / Not sure")**
 - The threshold is chosen on the validation photos, at the score where answers were right at least 90% of the time.
-- It is then checked once on unseen test photos: **90.8% accurate on the 61% of photos it answers**. The rest are shown as "Not sure".
+- It is then checked once on unseen test photos: **91.3% accurate on the 66% of Dermnet photos it answers, and 89.4% on 67% of Fitzpatrick17k photos**. The rest are shown as "Not sure".
 - The threshold is tied to the exact model file by its hash. If the model changes, the app falls back to "Unconfirmed" instead of using the wrong threshold.
 
 **2. Melanoma safety rule**
@@ -50,12 +50,15 @@ So the main architectural change is **honesty and safety**. The current architec
 
 **3. Stronger model**
 
-| Model | Test accuracy |
-|---|---|
-| Old model | 51.2% |
-| Five-model ensemble | 74.2% top-1, 86.5% top-3 |
+| Model | Dermnet test | Fitzpatrick17k test (all skin types) |
+|---|---|---|
+| Old model | 51.2% | — |
+| Five-model ConvNeXt ensemble (Dermnet only) | 74.2% | 22.3% |
+| **ConvNeXt + DINOv2 ensemble, trained with Fitzpatrick17k (current)** | **73.5%** | **72.4%** |
 
-- The ensemble averages the five models' probabilities.
+- The ensemble averages its models' probabilities.
+- Fitzpatrick17k added about 7,600 training photos across all six skin types. It was the main fix: the Dermnet-only models had learned one website's photo style.
+- DINOv2-Base was chosen after a comparison of six pretrained models (see `docs/CLASSIFIER_BENCHMARK.md`).
 - One setting (`MODEL_PATH`) switches between the legacy model, a single model and the ensemble, so rollback needs no code change.
 
 **4. Evaluation discipline**
@@ -87,7 +90,7 @@ flowchart LR
     end
     subgraph After["Current system"]
         direction TB
-        b1["Photo / video"] --> e["5-model ConvNeXt<br/>ensemble (image only)"]
+        b1["Photo / video"] --> e["ConvNeXt + DINOv2<br/>ensemble (image only)"]
         e --> c["Confidence policy<br/>(tested threshold)"]
         e --> m["Melanoma safety rule<br/>+ checklist"]
         e --> g["Grad-CAM"]
@@ -100,6 +103,6 @@ flowchart LR
 
 These are honest gaps to mention:
 - **Photo quality checks** (blur, too small, not skin) from report section 4.6 are not in the current photo pipeline. Only video frames are checked for blur.
-- **Fairness across skin tones:** the model catches only 3 of 21 clinical melanomas in DDI. Fitzpatrick17k images (16,577, all six skin types) have arrived and are the next training step.
+- **Fairness across skin tones:** with Fitzpatrick17k, the melanoma rule now flags 18 of 21 DDI melanomas (6 of 7 for each skin-tone group), up from 3. It also flags many harmless growths in DDI (62%), though only 4% of ordinary test photos. A test set from a new source (SCIN) and clinician review of the label mapping are still needed.
 - **Production deployment:** PostgreSQL, object storage with automatic deletion, HTTPS, a separate model worker, and clinical/FDA review.
 - **Environment in the model** could come back later, but only with data where each photo has a real date and place.

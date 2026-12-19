@@ -1,5 +1,9 @@
 # Model and explanation audit — December 10, 2026
 
+> **Superseded model.** This audit describes the December 10 model. The current default is the
+> ConvNeXt + DINOv2 ensemble trained with Fitzpatrick17k; see the latest section of
+> [the classifier benchmark](CLASSIFIER_BENCHMARK.md) for its results and limitations.
+
 > Dataset correction: the original 897-image test folder includes 204 images
 > inside an ambiguous nested class directory. See [the dataset review](DATASET_REVIEW.md)
 > before interpreting the historical metrics or class confusions below.

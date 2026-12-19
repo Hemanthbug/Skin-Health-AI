@@ -8,7 +8,7 @@ flowchart LR
     end
     subgraph After["Current system"]
         direction TB
-        b1["Photo / video"] --> e["5-model ConvNeXt<br/>ensemble (image only)"]
+        b1["Photo / video"] --> e["ConvNeXt + DINOv2<br/>ensemble (image only)"]
         e --> c["Confidence policy<br/>(tested threshold)"]
         e --> m["Melanoma safety rule<br/>+ checklist"]
         e --> g["Grad-CAM"]

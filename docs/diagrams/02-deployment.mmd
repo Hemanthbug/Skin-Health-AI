@@ -8,7 +8,7 @@ flowchart TB
         gpu["PyTorch on MPS (GPU)"]
         db[("SQLite<br/>skin_health_ai.db")]
         fs[("File storage<br/>uploads/ · outputs/gradcam · outputs/shap · frames")]
-        models[("models/candidates/<br/>ensemble-v1/ensemble.json<br/>+ 5 × best.pt + confidence.json")]
+        models[("models/candidates/<br/>ensemble-fitz-v1/ensemble.json<br/>+ ConvNeXt + DINOv2 best.pt<br/>+ confidence.json")]
         env[".env<br/>MODEL_PATH, DATABASE_URL,<br/>JWT secret, API keys"]
     end
     spa <--> vite <--> uv

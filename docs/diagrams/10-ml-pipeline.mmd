@@ -1,19 +1,22 @@
 flowchart LR
     subgraph Data
-        raw[("Dermnet-derived<br/>data/raw_images<br/>(training only)")]
+        raw[("Dermnet-derived<br/>data/raw_images")]
+        fitz[("Fitzpatrick17k<br/>skin types I–VI<br/>(research use, local only)")]
         ham[("HAM10000<br/>dermoscopy")]
         ddi[("DDI<br/>clinical, skin tones I–VI<br/>(evaluation only)")]
     end
     audit["audit_model_errors.py<br/>prepare_review_dataset.py<br/>pixel-hash dedup"]
     split["split.json<br/>train 1817 · val 455 · test 682"]
-    bench["benchmark_classifiers.py<br/>frozen linear probes"]
-    ft["finetune_classifier.py<br/>ConvNeXt Tiny×3, Small, Base"]
-    ens["ensemble.json<br/>(5 members)"]
-    cal["calibrate_confidence.py<br/>threshold on val, test once"]
+    prep["prepare_fitzpatrick.py<br/>label map · dHash dedup<br/>train 7579 · val 1622 · test 1590"]
+    bench["compare_backbones.py<br/>frozen linear probes,<br/>cross-source test"]
+    ft["finetune_classifier.py --fitz<br/>ConvNeXt-Tiny · DINOv2-Base"]
+    ens["ensemble-fitz-v1<br/>(2 members)"]
+    cal["calibrate_confidence.py --fitz<br/>threshold on val, test once"]
     melc["eval_melanoma_ddi.py<br/>skin-tone melanoma check"]
     app(["App: MODEL_PATH"])
 
     raw --> audit --> split --> bench & ft
+    fitz --> prep --> bench & ft
     ham -. "experiment only" .-> ft
     ft --> ens --> cal --> app
     ens --> melc

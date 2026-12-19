@@ -91,9 +91,11 @@ It deliberately excludes model weights, datasets, uploaded patient images,
 heatmaps, databases, credentials and generated experiment outputs.
 
 To enable predictions, provision an authorized checkpoint matching
-`models/class_mapping.json`, and set `MODEL_PATH` in `.env`. The local development
-checkpoint is `models/candidates/head-refit/convnext_skin_best.pth`; it is not
-included in GitHub. Set `DISEASE_KB_PATH` to an authorized copy of the knowledge
+`models/class_mapping.json`, and set `MODEL_PATH` in `.env`. The current default is
+`MODEL_PATH=models/candidates/ensemble-fitz-v1/ensemble.json` (ConvNeXt-Tiny + DINOv2-Base,
+trained on Dermnet + Fitzpatrick17k; see [the classifier benchmark](docs/CLASSIFIER_BENCHMARK.md)).
+No model weights, including these and older checkpoints such as
+`models/candidates/head-refit/convnext_skin_best.pth`, are included in GitHub. Set `DISEASE_KB_PATH` to an authorized copy of the knowledge
 spreadsheet if using it. Missing model files do not produce real predictions.
 See [model limitations](docs/MODEL_CARD.md) and [triage evaluation](docs/TRIAGE_STATUS.md).
 Keep research data in private, appropriately licensed storage; do not add it to Git.

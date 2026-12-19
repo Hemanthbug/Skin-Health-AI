@@ -195,3 +195,100 @@ venv/bin/python scripts/calibrate_confidence.py --checkpoint models/candidates/e
 Retrained weights produce a new hash, so `confidence.json` must be regenerated. A stale file is ignored and every result then shows as "Unconfirmed".
 
 **Known weak spots.** Eczema and atopic dermatitis are often confused with each other: they are largely the same condition but separate classes. The grab-bag classes ("Systemic Disease", "Exanthems and Drug Eruptions") are also weak, and so are clinical melanomas.
+
+## Fitzpatrick17k, DINOv2 and the current default ensemble — December 19, 2026
+
+**Result.** The app now runs `models/candidates/ensemble-fitz-v1/ensemble.json`: ConvNeXt-Tiny and DINOv2-Base, both fine-tuned on Dermnet + Fitzpatrick17k, averaged. On Dermnet it matches the old five-model ensemble (73.5% vs 74.2%). On photos from other sources it is far better: 72.4% vs 22.3% on the Fitzpatrick17k test split, and it finds 18 of 21 DDI melanomas instead of 3.
+
+### Why the old ensemble had to change
+
+The old five-model ensemble scored 74.2% on the Dermnet test split but only **22.3% on Fitzpatrick17k** (I–II 22.1%, III–IV 22.2%, V–VI 22.5%). It had learned Dermnet's photo style, not skin disease in general. More varied training data was the fix; a bigger model of the same kind was not (ConvNeXt Tiny/Small/Base were within 3 points of each other).
+
+### Fitzpatrick17k preparation (`scripts/prepare_fitzpatrick.py`)
+
+- 89 of the 114 Fitzpatrick17k disease names are mapped to 15 of our 19 classes (`LABEL_MAP` in the script). Each disease goes to the class where our Dermnet folders already file it. Names that don't clearly belong to one class (infestations, genodermatoses, lymphoma, bullous disease) are left out, not guessed. **The mapping needs clinician review.**
+- 11 images marked "wrongly labelled" by the dataset's own review are dropped.
+- Duplicates are found with a 256-bit perceptual hash (dHash). Checked by eye: every pair within 13 bits was the same photo, the first different photos appeared at 16, so the cut-off is 14. A 64-bit hash was too coarse (unrelated photos at 3–4 bits).
+- 134 Fitzpatrick17k images that copy a Dermnet image are dropped, so no Dermnet validation or test photo leaks into training. Near-copies inside Fitzpatrick17k stay in one split; 4 copies with conflicting labels are dropped.
+- Split 70/15/15 by group, balanced by class and skin type: **7,579 train · 1,622 validation · 1,590 test**.
+
+Training adds the Fitzpatrick17k train split to the Dermnet train split (9,396 images). The Dermnet and Fitzpatrick17k validation splits are combined for choosing the epoch. Both test splits are scored once, after selection.
+
+### Choosing a backbone (`scripts/compare_backbones.py`)
+
+Frozen features plus a logistic-regression head, same images for every backbone. "Cross-source" trains on one dataset and tests on the other.
+
+| Backbone | Dermnet test | Fitz test | Fitz V–VI | Cross: Dermnet→Fitz | Cross: Fitz→Dermnet | Weights licence |
+|---|---:|---:|---:|---:|---:|---|
+| ConvNeXt-Tiny (previous) | 45.6% | 45.9% | 51.7% | 17.2% | 24.5% | Apache-2.0 |
+| ConvNeXt V2 Tiny | 47.4% | 47.7% | 57.4% | 16.2% | 30.0% | CC-BY-NC-4.0 |
+| ConvNeXt V2 Base | 52.0% | 53.4% | 62.7% | 19.3% | 31.3% | CC-BY-NC-4.0 |
+| DINOv2 Small | 43.1% | 43.6% | 51.7% | 14.2% | 41.4% | Apache-2.0 |
+| **DINOv2 Base** | 49.1% | 50.7% | 56.9% | 17.2% | **43.3%** | **Apache-2.0** |
+| EVA-02 Base | 45.3% | 49.8% | 58.9% | 17.9% | 43.0% | MIT |
+
+ConvNeXt V2 Base scored highest on the in-source tests, but its weights are non-commercial only. DINOv2 Base was chosen: free for any use, and best when tested on a source it never saw.
+
+### Fine-tuning DINOv2
+
+Two settings that work for ConvNeXt broke DINOv2:
+
+1. **Stochastic depth (`--drop-path 0.1`).** In training mode it scrambled DINOv2's class-token features: the same head scored a loss of 3.27 in training mode against 1.78 in evaluation mode, before any update. With it off, both read 1.78.
+2. **Starting from a random head.** Large early gradients damaged the pretrained features before the head learned. The fix is linear probe, then fine-tune: `--lp-init` fits the head on frozen features first.
+
+Final recipe: `--lp-init --backbone-lr 1e-5 --head-lr 1e-4 --clip-grad 1.0 --drop-path 0 --grad-checkpointing`, 12 epochs, about 23 minutes per epoch on Apple MPS. The best validation macro F1 (0.651) was at epoch 11.
+
+### Results (test splits scored once)
+
+| | ConvNeXt-Tiny + Fitz | DINOv2-Base + Fitz | **Ensemble of both (default)** | Old five-model ensemble |
+|---|---:|---:|---:|---:|
+| Dermnet test accuracy (682) | 69.8% | 70.7% | **73.5%** | 74.2% |
+| Dermnet test macro F1 | 0.473 | 0.495 | **0.497** | 0.530 |
+| Fitzpatrick17k test accuracy (1,590) | 68.6% | 69.9% | **72.4%** | 22.3% |
+| Skin type I–II (773) | 60.7% | 64.4% | **65.7%** | 22.1% |
+| Skin type III–IV (568) | 75.9% | 74.5% | **78.5%** | 22.2% |
+| Skin type V–VI (209) | 78.0% | 77.0% | **79.9%** | 22.5% |
+
+The Fitzpatrick17k test photos come from the same websites as its training photos, so its numbers are likely optimistic. Skin type I–II scores lowest; the class mix differs by skin type, and this has not yet been separated from a true skin-tone effect.
+
+**Tested confidence level** (threshold 42.83%, chosen on the combined validation split):
+
+| | Photos answered "likely" | Accuracy on those |
+|---|---:|---:|
+| Validation | 64.7% | 90.0% |
+| **Test, Dermnet** | **65.8%** | **91.3%** |
+| **Test, Fitzpatrick17k** | **66.5%** | **89.4%** |
+
+**Melanoma** (`scripts/eval_melanoma_ddi.py`; the safety rule fires if melanoma is in the top 3 or scores ≥ 10%):
+
+| | Old five-model ensemble | Default ensemble |
+|---|---:|---:|
+| DDI melanomas, safety alert | 3/21 | **18/21** |
+| — skin I–II / III–IV / V–VI | 1/7 · 0/7 · 2/7 | **6/7 · 6/7 · 6/7** |
+| DDI melanomas, top answer | 0/21 | 13/21 |
+| DDI other conditions, safety alert | 14/494 (3%) | 306/494 (62%) |
+| Fitzpatrick17k test melanoma-class photos, safety alert | 40/119 | **108/119** |
+| Other test photos (Dermnet + Fitz), safety alert | 41/2,148 (2%) | 86/2,148 (4%) |
+
+DDI is made of close-ups of skin growths that look like moles, so the false-alarm rate there (62%) is a worst case. On ordinary test photos the rule fires on 4% of non-melanoma photos.
+
+**App checks.** All 157 backend tests pass. An end-to-end run on a copy of the database loaded the ensemble ("Ensemble: ConvNeXt-Tiny + DINOv2-Base", calibrated), returned a prediction with the safety alert, and served the Grad-CAM image only through a signed link. Grad-CAM uses the ConvNeXt member (7×7 map); a DINOv2-only model uses the last block's attention input (16×16).
+
+### Reproduce
+
+```bash
+venv/bin/python -I scripts/prepare_fitzpatrick.py --source <folder with the Fitzpatrick17k images>
+venv/bin/python -I scripts/compare_backbones.py
+venv/bin/python -I scripts/finetune_classifier.py --fitz --output models/candidates/finetune-convnext-fitz-v1
+venv/bin/python -I scripts/finetune_classifier.py --fitz --backbone vit_base_patch14_dinov2.lvd142m \
+  --lp-init --backbone-lr 1e-5 --head-lr 1e-4 --clip-grad 1.0 --grad-checkpointing --epochs 12 \
+  --output models/candidates/finetune-dinov2-base-fitz-v1
+# models/candidates/ensemble-fitz-v1/ensemble.json lists both best.pt files (ConvNeXt first), then:
+venv/bin/python -I scripts/calibrate_confidence.py --checkpoint models/candidates/ensemble-fitz-v1/ensemble.json --fitz
+venv/bin/python -I scripts/eval_melanoma_ddi.py --checkpoint models/candidates/ensemble-fitz-v1/ensemble.json
+# .env: MODEL_PATH=models/candidates/ensemble-fitz-v1/ensemble.json
+```
+
+To roll back, set `MODEL_PATH=models/candidates/ensemble-v1/ensemble.json` and restart.
+
+**Still open.** Clinician review of the label mapping; a test set from a source not used in training (for example SCIN); one or two more members per backbone; recalibrating per skin type.
