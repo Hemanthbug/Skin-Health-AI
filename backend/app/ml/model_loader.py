@@ -101,7 +101,7 @@ def _load_research_candidate(mp) -> bool:
     global _model, _class_mapping, _model_info, _preprocessing
     try:
         import hashlib
-        from app.ml.research_classifier import AppModelAdapter, load_candidate
+        from app.ml.research_classifier import AppModelAdapter, describe, load_candidate
         device = get_device()
         inner, classes = load_candidate(mp)
         if len(set(classes)) != len(classes):
@@ -110,7 +110,7 @@ def _load_research_candidate(mp) -> bool:
         _class_mapping = dict(enumerate(classes))
         _preprocessing = "full-image-pad-224"
         _model_info = {
-            "name": "ConvNeXt-Tiny (fine-tuned candidate)", "classes": len(classes),
+            "name": f"{describe(inner)} (fine-tuned)", "classes": len(classes),
             "calibrated": False, "version": hashlib.sha256(mp.read_bytes()).hexdigest()[:16],
             "preprocessing": _preprocessing,
         }
@@ -129,7 +129,7 @@ def _load_research_ensemble(mp) -> bool:
     global _model, _class_mapping, _model_info, _preprocessing
     try:
         import hashlib
-        from app.ml.research_classifier import EnsembleAdapter, load_ensemble
+        from app.ml.research_classifier import EnsembleAdapter, describe, load_ensemble
         device = get_device()
         members, classes, files = load_ensemble(mp)
         if len(set(classes)) != len(classes):
@@ -141,7 +141,7 @@ def _load_research_ensemble(mp) -> bool:
         _class_mapping = dict(enumerate(classes))
         _preprocessing = "full-image-pad-224"
         _model_info = {
-            "name": f"ConvNeXt ensemble ({len(members)} models)", "classes": len(classes),
+            "name": "Ensemble: " + " + ".join(describe(m) for m in members), "classes": len(classes),
             "calibrated": False, "version": digest.hexdigest()[:16],
             "preprocessing": _preprocessing,
         }

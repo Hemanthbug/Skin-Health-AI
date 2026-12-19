@@ -63,7 +63,14 @@ def _get_target_layer(model: torch.nn.Module) -> torch.nn.Module:
     """
     Return the last ConvNeXt block — gives (B, 768, 7, 7) spatial maps.
     This is the correct layer for Grad-CAM in ConvNeXt-Tiny.
+
+    Vision transformers (DINOv2) have no stages. Their output is the class token, so
+    the last block's OUTPUT patch tokens get no gradient. The usual layer is the last
+    block's first LayerNorm: patch tokens there still reach the class token through
+    attention. Activations are tokens (B, N, C), reshaped in _tokens_to_chw.
     """
+    if not hasattr(model.backbone, 'stages') and hasattr(model.backbone, 'blocks'):
+        return model.backbone.blocks[-1].norm1
     try:
         # Primary: last block of last stage → (B, 768, 7, 7)
         return model.backbone.stages[-1].blocks[-1]
@@ -76,6 +83,15 @@ def _get_target_layer(model: torch.nn.Module) -> torch.nn.Module:
         pass
     # Last resort
     return model.backbone
+
+
+def _tokens_to_chw(t: torch.Tensor, prefix: int) -> torch.Tensor:
+    """ViT tokens (1, prefix + h*w, C) -> (C, h, w), dropping class/register tokens."""
+    patches = t[0, prefix:]
+    side = int(round(patches.shape[0] ** 0.5))
+    if side * side != patches.shape[0]:
+        raise RuntimeError(f"Cannot reshape {patches.shape[0]} patch tokens into a square grid")
+    return patches.T.reshape(patches.shape[1], side, side)
 
 
 def _to_spatial_chw(t: torch.Tensor) -> torch.Tensor:
@@ -137,8 +153,13 @@ def generate_gradcam(
             raise RuntimeError("Hooks did not fire — check target layer")
 
         # ── Convert to (C, H, W) ──────────────────────────────────────
-        acts  = _to_spatial_chw(hooks.activations)   # (768, 7, 7)
-        grads = _to_spatial_chw(hooks.gradients)     # (768, 7, 7)
+        if not hasattr(model.backbone, 'stages') and hooks.activations.ndim == 3:
+            prefix = getattr(model.backbone, 'num_prefix_tokens', 1)
+            acts  = _tokens_to_chw(hooks.activations, prefix)   # (768, 16, 16) for DINOv2-B at 224 px
+            grads = _tokens_to_chw(hooks.gradients, prefix)
+        else:
+            acts  = _to_spatial_chw(hooks.activations)   # (768, 7, 7)
+            grads = _to_spatial_chw(hooks.gradients)     # (768, 7, 7)
 
         C, H, W = acts.shape
         logger.info("Grad-CAM activations: C=%d H=%d W=%d", C, H, W)

@@ -20,11 +20,27 @@ def research_transform():
         transforms.Normalize((.485,.456,.406),(.229,.224,.225))])
 
 
+def backbone_kwargs(name):
+    """DINOv2 weights default to 518 px input; we train and serve at 224 px."""
+    return {'img_size': 224} if 'dinov2' in name else {}
+
+
+_NAMES = {'convnext_tiny': 'ConvNeXt-Tiny', 'convnext_small': 'ConvNeXt-Small', 'convnext_base': 'ConvNeXt-Base',
+          'vit_base_patch14_dinov2': 'DINOv2-Base', 'vit_small_patch14_dinov2': 'DINOv2-Small'}
+
+
+def describe(model) -> str:
+    """Readable backbone name, e.g. 'ConvNeXt-Tiny' or 'DINOv2-Base'."""
+    arch = getattr(model.backbone, 'pretrained_cfg', {}).get('architecture', '')
+    return _NAMES.get(arch, arch or 'unknown backbone')
+
+
 class ResearchClassifier(nn.Module):
-    def __init__(self, backbone, classes, pretrained=False, scale=1.0):
+    def __init__(self, backbone, classes, pretrained=False, scale=1.0, drop_path=0.0):
         super().__init__()
         import timm
-        self.backbone = timm.create_model(backbone, pretrained=pretrained, num_classes=0)
+        self.backbone = timm.create_model(backbone, pretrained=pretrained, num_classes=0,
+                                          drop_path_rate=drop_path, **backbone_kwargs(backbone))
         # Pooled output width: some timm models (e.g. MobileNetV3) expose a wider
         # head_hidden_size than num_features. For ConvNeXt/EfficientNet they match.
         width = getattr(self.backbone, 'head_hidden_size', None) or self.backbone.num_features

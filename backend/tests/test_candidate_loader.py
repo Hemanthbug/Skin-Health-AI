@@ -70,7 +70,7 @@ def test_ensemble_averages_member_probabilities(tmp_path, monkeypatch):
     manifest, a, b = _ensemble(tmp_path)
     assert model_loader.load_image_model(str(manifest), '')
     try:
-        assert model_loader.get_model_info()['name'].startswith('ConvNeXt ensemble (2')
+        assert model_loader.get_model_info()['name'].startswith('Ensemble: ') and model_loader.get_model_info()['name'].count(' + ') == 1
         x = torch.randn(2, 3, 224, 224)
         with torch.no_grad():
             got = torch.softmax(model_loader.get_image_model()(x)[0], 1)
